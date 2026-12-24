@@ -82,7 +82,12 @@ def list_devices(timeout: int = 25, max_age: float = 60.0) -> list[dict]:
     if cached and time.time() - age < max_age:
         return cached
     devices = _list_devices(timeout)
-    globals()["_DEV_CACHE"] = (time.time(), devices)
+    # Leere Ergebnisse nie zwischenspeichern: laeuft `scanimage -L` in den
+    # Timeout (oder verliert ein mDNS-Paket), stuende sonst 60 s lang jeder
+    # Klick auf "Geraete im Netz suchen" sofort auf "Kein Geraet gefunden",
+    # ohne dass ueberhaupt neu gesucht wird.
+    if devices:
+        globals()["_DEV_CACHE"] = (time.time(), devices)
     return devices
 
 

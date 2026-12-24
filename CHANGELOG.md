@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- **Netzsuche nach Scannern.** Die Suche braucht kalt etwa zehn Sekunden und
+  kam gelegentlich leer zurück; dieses leere Ergebnis wurde eine Minute lang
+  gemerkt, sodass jeder weitere Klick sofort „Kein Gerät gefunden" meldete,
+  ohne noch einmal zu suchen. Jetzt wird nur ein gefundenes Ergebnis
+  zwischengespeichert, ein erneuter Klick sucht wirklich neu.
+
 ## [1.2.2] – 2026-12-20
 
 ### Behoben
