@@ -38,6 +38,17 @@ chmod 0644 /etc/sane.d/airscan.conf
 
 systemctl daemon-reload
 systemctl enable abzug.service >/dev/null
+# Laufenden Scan nicht mitten im Einzug abschneiden: warten, bis der Dienst
+# nicht mehr scannt (hoechstens 15 Minuten), erst dann neu starten.
+i=0
+while [ "$i" -lt 180 ]; do
+  busy=$(curl -fsS --max-time 2 http://127.0.0.1:8080/api/status 2>/dev/null \
+    | sed -n 's/.*"busy":\(true\|false\).*/\1/p' || true)
+  [ "$busy" = "true" ] || break
+  [ "$i" -eq 0 ] && echo "Scan laeuft noch - Neustart wird verschoben."
+  sleep 5
+  i=$((i + 1))
+done
 # restart, nicht "enable --now": bei laufendem Dienst laedt --now keinen neuen Code
 systemctl restart abzug.service
 sleep 2

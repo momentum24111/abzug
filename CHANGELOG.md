@@ -36,6 +36,13 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Quelle übrig (z. B. nur Einzug bei einem Scanner ohne Flachbett), verschwindet
   der ganze Einzug-Block.
 
+### Behoben
+
+- **Neustart/Ausrollen unterbricht keinen laufenden Scan mehr.** Das
+  Installationsskript wartet, bis der Einzug fertig ist, statt den Dienst
+  mitten im Scan neu zu starten (was „Abgebrochen (Neustart)“ ohne Seiten
+  hinterließ).
+
 ## [1.4.0] – 2026-12-30
 
 ### Neu
