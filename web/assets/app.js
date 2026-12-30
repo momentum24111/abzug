@@ -1698,22 +1698,28 @@ const SCAN_SOURCES = ["adf-duplex", "adf", "flatbed"];
 const SOURCE_LABELS = { flatbed: "Flachbett", adf: "Einzug", "adf-duplex": "Duplex" };
 
 /**
- * Nicht angebotene Quellen sperren. Steht die gespeicherte Quelle darauf,
- * wird auf den Einzug (sonst die erste angebotene) gewechselt - nie still:
- * eine Meldung sagt, was passiert ist.
+ * Nicht angebotene Quellen ausblenden (nicht nur durchstreichen). Bleibt
+ * hoechstens eine Quelle uebrig, verschwindet der ganze Einzug-Block, weil
+ * es dann nichts zu waehlen gibt. Steht die gespeicherte Quelle auf etwas
+ * Nicht-Angebotenem, wird auf den Einzug (sonst die erste angebotene)
+ * gewechselt - nie still: eine Meldung sagt, was passiert ist.
  */
 function applySourceCaps() {
   const caps = Array.isArray(state.sources) ? state.sources : null;
+  let shown = 0;
   $$('input[name="source"]').forEach((input) => {
     const ok = !caps || caps.includes(input.value);
     input.disabled = !ok;
     const seg = input.closest(".seg");
     if (seg) {
-      seg.classList.toggle("is-unsupported", !ok);
-      if (ok) seg.removeAttribute("title");
-      else seg.title = "Von diesem Scanner nicht unterstützt";
+      seg.hidden = !ok;
+      seg.classList.remove("is-unsupported");
+      seg.removeAttribute("title");
     }
+    if (ok) shown += 1;
   });
+  const field = document.querySelector(".source-field");
+  if (field) field.hidden = !!caps && shown <= 1;
   if (!caps || caps.includes(state.scan.source)) return;
   const before = state.scan.source;
   const next = caps.includes("adf") ? "adf" : caps[0];

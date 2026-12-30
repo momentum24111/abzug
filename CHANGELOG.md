@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Geändert
+
+- **Quellen ohne Durchstreichen.** Quellen, die der aktive Scanner nicht kann,
+  werden in der Auswahl ausgeblendet statt durchgestrichen. Bleibt nur eine
+  Quelle übrig (z. B. nur Einzug bei einem Scanner ohne Flachbett), verschwindet
+  der ganze Einzug-Block.
+
 ## [1.4.0] – 2026-12-30
 
 ### Neu

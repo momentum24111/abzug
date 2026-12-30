@@ -222,11 +222,6 @@ select.control { appearance: none; background-image: linear-gradient(45deg, tran
   box-shadow: var(--shadow-sm);
 }
 .seg input:focus-visible + span { box-shadow: var(--ring); }
-/* Vom aktiven Scanner nicht angebotene Quelle (z. B. Duplex beim ET-4850). */
-.seg.is-unsupported input,
-.seg.is-unsupported span { cursor: not-allowed; }
-.seg.is-unsupported span { opacity: .4; text-decoration: line-through; }
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -960,6 +955,13 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   margin: 0;
 }
 .source-field legend { padding: 0 6px; }
+/* Spalten nach sichtbaren Quellen, nicht fest drei - ausgeblendete
+   Quellen hinterlassen sonst ein leeres Feld. */
+.source-field .segmented {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
 
 /* ============================================================ Seitenraster */
 .pages { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
