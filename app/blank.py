@@ -26,6 +26,7 @@ BASE_INK = 0.0025         # Anteil dunkler Pixel, ab dem eine Seite bedruckt wir
 BASE_SPREAD = 12.0        # Streuung, ab der Struktur (Text, Grafik) angenommen wird
 DARK_LIMIT = 150          # mittlere Helligkeit eines leeren Blattes
 DEFAULT_LEVEL = 5
+EDGE_TRIM = 0.05          # Randstreifen (Scan-Kante, Schatten) nicht mitzaehlen
 
 
 def thresholds(level: int = DEFAULT_LEVEL) -> tuple[float, float]:
@@ -58,6 +59,14 @@ def analyse(path: Path, level: int = DEFAULT_LEVEL) -> dict:
             img.draft("L", (600, 600))
             grey = img.convert("L")
             grey.thumbnail((400, 400))
+            # Schmale Randstreifen (Scannerkante, Schatten, Locher am Rand)
+            # abschneiden. Sonst ist ein leeres gelochtes Blatt schon durch
+            # die Locher auf Stufe 10 ueber der Dunkelgrenze und wird nie als
+            # leer erkannt. Der Rest des Blattes bleibt unveraendert.
+            w, h = grey.size
+            bx, by = int(w * EDGE_TRIM), int(h * EDGE_TRIM)
+            if w > bx * 2 and h > by * 2:
+                grey = grey.crop((bx, by, w - bx, h - by))
             hist = grey.histogram()
     except Exception:
         return {"blank": False, "ink": 1.0, "spread": 99.0}

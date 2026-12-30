@@ -43,6 +43,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Leere gelochte Seiten werden jetzt als leer erkannt.** Die
+  Leererkennung misst Tinte und Streuung nur noch auf dem Blattinneren und
+  schneidet schmale Randstreifen ab. Dunkle Scannerkanten und Lochungen am
+  Rand zählen damit nicht mehr als Inhalt – das leere Blatt aus dem letzten
+  Scan wird auch auf Stufe 10 (und bereits auf Stufe 5) erkannt.
 - **Neustart/Ausrollen unterbricht keinen laufenden Scan mehr.** Das
   Installationsskript wartet, bis der Einzug fertig ist, statt den Dienst
   mitten im Scan neu zu starten (was „Abgebrochen (Neustart)“ ohne Seiten
