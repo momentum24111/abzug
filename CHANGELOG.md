@@ -8,6 +8,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Geändert
 
+- **Schalter in den Einstellungen stehen rechtsbündig auf einer Linie** –
+  unabhängig davon, wie lang der Erklärungssatz daneben ist.
+- **Regler für die Leererkennung nur mit aktiver Prüfung.** Ist „Leere Seiten“
+  ausgeschaltet, ist der Empfindlichkeits-Regler gesperrt und ausgegraut.
 - **Quellen ohne Durchstreichen.** Quellen, die der aktive Scanner nicht kann,
   werden in der Auswahl ausgeblendet statt durchgestrichen. Bleibt nur eine
   Quelle übrig (z. B. nur Einzug bei einem Scanner ohne Flachbett), verschwindet

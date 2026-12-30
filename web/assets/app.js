@@ -2123,6 +2123,7 @@ function fillSettings(data) {
   $("#blank-level").value = String(level);
   $("#blank-level-value").textContent = String(level);
   $("#blank-auto").checked = data.blank_auto !== false;
+  syncBlankLevel();
   const deskewBox = $("#deskew-auto");
   if (deskewBox) deskewBox.checked = Boolean(data.deskew_auto);
   const orientBox = $("#orient-auto");
@@ -2288,6 +2289,18 @@ $("#pa-clear").addEventListener("click", () => clearToken("papra"));
 $("#blank-level").addEventListener("input", (ev) => {
   $("#blank-level-value").textContent = ev.target.value;
 });
+
+/** Empfindlichkeits-Regler ist nur bedienbar, wenn die Leerpruefung an ist. */
+function syncBlankLevel() {
+  const on = $("#blank-auto").checked;
+  const input = $("#blank-level");
+  if (!input) return;
+  input.disabled = !on;
+  const wrap = input.closest(".blank-level");
+  if (wrap) wrap.dataset.disabled = String(!on);
+}
+
+$("#blank-auto").addEventListener("change", syncBlankLevel);
 
 $("#btn-api-create").addEventListener("click", async () => {
   try {

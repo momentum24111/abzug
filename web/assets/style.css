@@ -2045,6 +2045,9 @@ dialog:not([open]) { display: none; }
   color: var(--color-foreground);
 }
 .blank-block .api-hint { margin-top: 8px; }
+/* Regler nur bedienbar, solange die automatische Leerpruefung an ist */
+.blank-level[data-disabled="true"] { opacity: .45; }
+.blank-level[data-disabled="true"] .range { cursor: not-allowed; }
 /* ============================================================ Feinschliff 25 */
 /* Werkzeugleiste am Desktop etwas kompakter, damit alles in eine Zeile passt */
 @media (min-width: 821px) {
@@ -2074,6 +2077,13 @@ dialog:not([open]) { display: none; }
   min-width: 0;
 }
 #settings-dialog .block-body .api-hint { margin: 0; }
+/* Schalter rechtsbuendig, unabhaengig von der Laenge des Erklaersatzes */
+#settings-dialog .block-body .checkline {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 16px;
+}
 #settings-dialog .block-body .blank-level { width: 100%; }
 #settings-dialog .block-body .settings-actions { margin: 0; }
 #settings-dialog .block-body a.btn {
