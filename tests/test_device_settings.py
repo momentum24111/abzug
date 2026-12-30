@@ -64,6 +64,28 @@ def test_default_source_is_preselected(client, monkeypatch):
     assert client.get("/api/settings").json()["scan"]["source"] == "adf"
 
 
+def test_sources_endpoint_and_rejected_default_source(client, monkeypatch):
+    monkeypatch.setattr(scanner, "write_airscan_conf", lambda items: None)
+    r = client.post("/api/devices", json={"name": "Brother", "url": "https://10.0.0.8/eSCL/"})
+    dev_id = next(d["id"] for d in r.json()["devices"] if d["name"] == "Brother")
+    caps = {"adf": "ADF", "adf-duplex": "ADF Duplex"}
+    monkeypatch.setattr(scanner, "source_caps", lambda *a, **k: caps)
+    # Gecachte Faehigkeiten: nur Einzug/Duplex, kein Flachbett.
+    import time as _time
+
+    scanner._CAPS[("escl", "https://10.0.0.8/eSCL/")] = (caps, _time.time())
+    res = client.get(f"/api/devices/{dev_id}/sources").json()
+    assert res["sources"] == ["adf", "adf-duplex"]
+    # Flachbett als Standardquelle wird abgelehnt, Einzug erlaubt.
+    r = client.put(f"/api/devices/{dev_id}", json={"default_source": "flatbed"})
+    assert r.status_code == 400
+    r = client.put(f"/api/devices/{dev_id}", json={"default_source": "adf"})
+    assert r.status_code == 200
+    dev = next(d for d in client.get("/api/devices").json()["devices"] if d["id"] == dev_id)
+    assert dev["default_source"] == "adf"
+    assert dev["sources"] == ["adf", "adf-duplex"]
+
+
 def test_scan_rotates_per_device(main_mod, store, monkeypatch):
     """Duplex mit geraete-eigenen Schaltern: gerade aus -> keine 180-Grad-Drehung."""
     monkeypatch.setattr(scanner, "write_airscan_conf", lambda items: None)

@@ -30,6 +30,8 @@ const state = {
   booted: false,
   // Quellen, die das aktive Geraet anbietet; null = unbekannt (alles anbieten).
   sources: null,
+  // Quellen je Geraet (Einstellungen): array = bekannt, null = unbekannt.
+  deviceSources: {},
 };
 
 const api = {
@@ -1944,9 +1946,9 @@ function renderDeviceList() {
           <span>Ungerade Seiten (1, 3, 5 …) um 180° drehen</span></label>
         <label class="checkline"><input type="checkbox" data-opt="rotate_even"${even ? " checked" : ""}>
           <span>Gerade Seiten (2, 4, 6 …) um 180° drehen</span></label>
-        <p class="api-hint">Gilt nur bei Duplex-Scans. Manche Scanner liefern die Rückseite kopfstehend
-          (z. B. Epson ET-3950) – dann gerade Seiten drehen. Scanner mit Wendeeinzug (z. B. Brother
-          ADS-4300N) liefern sie richtig herum – dann beide Schalter aus.</p>
+        <p class="device-note"><svg class="ico" aria-hidden="true"><use href="#i-circle-help"/></svg>
+          <span>Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade
+          Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.</span></p>
         <div class="device-source-row">
           <span class="label">Standardquelle</span>
           <div class="mark-menu field-menu device-source-menu">
@@ -1962,7 +1964,9 @@ function renderDeviceList() {
       </div>`;
     card.querySelector(".device-text strong").textContent = dev.name;
     card.querySelector(".device-text small").textContent = dev.url;
-    card.querySelector(".source-label").textContent = sourceChoiceLabel(src);
+    const caps = state.deviceSources[dev.id];
+    const effSrc = Array.isArray(caps) && src && !caps.includes(src) ? "" : src;
+    card.querySelector(".source-label").textContent = sourceChoiceLabel(effSrc);
 
     card.querySelector(".device-pick").addEventListener("click", async () => {
       await selectDevice(dev.id);
@@ -1981,6 +1985,7 @@ function renderDeviceList() {
       );
       if (!ok) return;
       await api.call(`/api/devices/${dev.id}`, { method: "DELETE" });
+      delete state.deviceSources[dev.id];
       await loadDevices();
       renderDeviceList();
     });
@@ -1993,22 +1998,27 @@ function renderDeviceList() {
     const wrap = card.querySelector(".device-source-menu");
     const menuBtn = wrap.querySelector("[aria-haspopup='menu']");
     const menu = wrap.querySelector(".device-menu");
-    DEVICE_SOURCE_CHOICES.forEach((choice) => {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.className = "menu-item";
-      item.dataset.active = String(choice.value === src);
-      item.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span></span>';
-      item.querySelector("span").textContent = choice.label;
-      item.addEventListener("click", () => {
-        menu.hidden = true;
-        menuBtn.setAttribute("aria-expanded", "false");
-        saveDevicePatch(dev.id, { default_source: choice.value });
+    const fillMenu = () => {
+      menu.innerHTML = "";
+      deviceSourceChoices(dev).forEach((choice) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "menu-item";
+        item.dataset.active = String(choice.value === effSrc);
+        item.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span></span>';
+        item.querySelector("span").textContent = choice.label;
+        item.addEventListener("click", () => {
+          menu.hidden = true;
+          menuBtn.setAttribute("aria-expanded", "false");
+          saveDevicePatch(dev.id, { default_source: choice.value });
+        });
+        menu.append(item);
       });
-      menu.append(item);
-    });
+    };
+    fillMenu();
     menuBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
+      fillMenu();
       menu.hidden = !menu.hidden;
       menuBtn.setAttribute("aria-expanded", String(!menu.hidden));
       if (!menu.hidden) {
@@ -2017,6 +2027,7 @@ function renderDeviceList() {
       }
     });
     list.append(card);
+    if ($("#settings-dialog")?.open) ensureDeviceSources(dev);
   });
 }
 
@@ -2026,6 +2037,28 @@ const DEVICE_SOURCE_CHOICES = [
   { value: "adf", label: "Einzug" },
   { value: "flatbed", label: "Flachbett" },
 ];
+
+/** Quellen, die dieses Geraet wirklich anbietet (unbekannt: alle zeigen). */
+function deviceSourceChoices(dev) {
+  const caps = state.deviceSources[dev.id];
+  if (!Array.isArray(caps)) return DEVICE_SOURCE_CHOICES;
+  return DEVICE_SOURCE_CHOICES.filter((c) => !c.value || caps.includes(c.value));
+}
+
+async function ensureDeviceSources(dev) {
+  if (Object.prototype.hasOwnProperty.call(state.deviceSources, dev.id)) return;
+  state.deviceSources[dev.id] = undefined; // laeuft
+  try {
+    const res = await api.call(`/api/devices/${encodeURIComponent(dev.id)}/sources`);
+    state.deviceSources[dev.id] = Array.isArray(res.sources) && res.sources.length
+      ? res.sources
+      : (res.known ? [] : null);
+  } catch (err) {
+    console.warn(err);
+    state.deviceSources[dev.id] = null;
+  }
+  if ($("#settings-dialog")?.open) renderDeviceList();
+}
 
 function sourceChoiceLabel(value) {
   const found = DEVICE_SOURCE_CHOICES.find((c) => c.value === value);
@@ -2209,6 +2242,8 @@ $("#dev-add").addEventListener("click", async () => {
       : await api.call("/api/devices", { method: "POST", body: JSON.stringify({ name, url, mac }) });
     state.devices = res.devices;
     state.activeDevice = res.active;
+    // Adresse kann sich geaendert haben: Quellen neu erfragen.
+    state.deviceSources = {};
     renderDevicePill();
     renderDeviceList();
     loadSources();
@@ -2432,12 +2467,17 @@ function applySettingsView() {
 async function openSettings(opts = {}) {
   const dlg = $("#settings-dialog");
   if (!dlg) return;
-  if (opts.cat && SETTINGS_CATS[opts.cat]) settingsUI.cat = opts.cat;
+  // Beim Oeffnen (Gear) immer in der ersten Kategorie beginnen; nur ein
+  // ausdruecklicher Aufruf (z. B. Scanner bearbeiten) springt woanders hin.
+  settingsUI.cat = opts.cat && SETTINGS_CATS[opts.cat] ? opts.cat : "general";
   settingsUI.overview = opts.overview != null ? Boolean(opts.overview) : SETTINGS_MOBILE.matches;
+  const body = $(".settings-body");
+  if (body) body.scrollTop = 0;
   await Promise.all([loadSettings(), loadDevices()]);
   applySettingsView();
   if (!dlg.open) dlg.showModal();
   renderDeviceList();
+  state.devices.forEach((dev) => ensureDeviceSources(dev));
 }
 
 $$("#settings-nav .settings-cat").forEach((btn) => {

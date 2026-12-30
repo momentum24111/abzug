@@ -80,8 +80,8 @@
     "Zurück": "Back",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Rotate odd pages (1, 3, 5 …) by 180°",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Rotate even pages (2, 4, 6 …) by 180°",
-    "Gilt nur bei Duplex-Scans. Manche Scanner liefern die Rückseite kopfstehend (z. B. Epson ET-3950) – dann gerade Seiten drehen. Scanner mit Wendeeinzug (z. B. Brother ADS-4300N) liefern sie richtig herum – dann beide Schalter aus.":
-      "Only applies to duplex scans. Some scanners deliver the back side upside down (e.g. Epson ET-3950) – then rotate even pages. Scanners with a reversing feeder (e.g. Brother ADS-4300N) deliver it the right way up – then switch both off.",
+    "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
+      "Only relevant for duplex scans. Upside-down back sides (e.g. Epson ET-3950): rotate even pages. Reversing feeder (e.g. Brother ADS-4300N): switch both off.",
     "Standardquelle": "Default source",
     "Keine Vorgabe": "No preset",
     "Beim Wechsel zu diesem Scanner wird diese Quelle im Scanbereich vorausgewählt.":
@@ -424,8 +424,8 @@
     "Zurück": "Indietro",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Ruota di 180° le pagine dispari (1, 3, 5 …)",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Ruota di 180° le pagine pari (2, 4, 6 …)",
-    "Gilt nur bei Duplex-Scans. Manche Scanner liefern die Rückseite kopfstehend (z. B. Epson ET-3950) – dann gerade Seiten drehen. Scanner mit Wendeeinzug (z. B. Brother ADS-4300N) liefern sie richtig herum – dann beide Schalter aus.":
-      "Vale solo per le scansioni duplex. Alcuni scanner restituiscono il retro capovolto (es. Epson ET-3950): in quel caso ruota le pagine pari. Gli scanner con alimentatore a inversione (es. Brother ADS-4300N) lo restituiscono nel verso giusto: in quel caso entrambi gli interruttori spenti.",
+    "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
+      "Rilevante solo per le scansioni duplex. Retro capovolti (es. Epson ET-3950): ruota le pagine pari. Alimentatore a inversione (es. Brother ADS-4300N): entrambi gli interruttori spenti.",
     "Standardquelle": "Sorgente predefinita",
     "Keine Vorgabe": "Nessuna preferenza",
     "Beim Wechsel zu diesem Scanner wird diese Quelle im Scanbereich vorausgewählt.":
@@ -748,8 +748,8 @@
     "Zurück": "Atrás",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Girar 180° las páginas impares (1, 3, 5 …)",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Girar 180° las páginas pares (2, 4, 6 …)",
-    "Gilt nur bei Duplex-Scans. Manche Scanner liefern die Rückseite kopfstehend (z. B. Epson ET-3950) – dann gerade Seiten drehen. Scanner mit Wendeeinzug (z. B. Brother ADS-4300N) liefern sie richtig herum – dann beide Schalter aus.":
-      "Solo se aplica a escaneos dúplex. Algunos escáneres entregan el reverso boca abajo (p. ej. Epson ET-3950): entonces gira las páginas pares. Los escáneres con alimentador de inversión (p. ej. Brother ADS-4300N) lo entregan en la orientación correcta: entonces ambos interruptores desactivados.",
+    "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
+      "Solo relevante para escaneos dúplex. Reversos boca abajo (p. ej. Epson ET-3950): girar las páginas pares. Alimentador con inversión (p. ej. Brother ADS-4300N): ambos interruptores desactivados.",
     "Standardquelle": "Fuente predeterminada",
     "Keine Vorgabe": "Sin preferencia",
     "Beim Wechsel zu diesem Scanner wird diese Quelle im Scanbereich vorausgewählt.":
@@ -1072,8 +1072,8 @@
     "Zurück": "Retour",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Pivoter de 180° les pages impaires (1, 3, 5 …)",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Pivoter de 180° les pages paires (2, 4, 6 …)",
-    "Gilt nur bei Duplex-Scans. Manche Scanner liefern die Rückseite kopfstehend (z. B. Epson ET-3950) – dann gerade Seiten drehen. Scanner mit Wendeeinzug (z. B. Brother ADS-4300N) liefern sie richtig herum – dann beide Schalter aus.":
-      "S'applique uniquement aux scans recto-verso. Certains scanners livrent le verso à l'envers (p. ex. Epson ET-3950) : dans ce cas, pivoter les pages paires. Les scanners à alimentation avec retournement (p. ex. Brother ADS-4300N) le livrent dans le bon sens : dans ce cas, désactiver les deux interrupteurs.",
+    "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
+      "Pertinent uniquement pour les scans recto-verso. Versos à l'envers (p. ex. Epson ET-3950) : pivoter les pages paires. Chargeur avec retournement (p. ex. Brother ADS-4300N) : désactiver les deux interrupteurs.",
     "Standardquelle": "Source par défaut",
     "Keine Vorgabe": "Aucune préférence",
     "Beim Wechsel zu diesem Scanner wird diese Quelle im Scanbereich vorausgewählt.":

@@ -20,6 +20,13 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Geändert
 
+- **Standardquelle nur aus echten Scanner-Quellen.** In den Gerätekarten stehen nur
+  die Quellen zur Auswahl, die der Scanner tatsächlich anbietet – beim Brother fehlt
+  „Flachbett“. Auch der Server weist nicht angebotene Quellen ab.
+- **Leiserer Duplex-Hinweis.** Der Erklärungstext zu den Dreh-Schaltern ist jetzt ein
+  kleiner, grauer Info-Hinweis mit Symbol statt eines Haupttextes.
+- **Einstellungen starten wieder oben.** Wer den Dialog schließt und neu öffnet,
+  landet wieder in der ersten Kategorie (am Smartphone in der Übersicht).
 - **Schalter in den Einstellungen stehen rechtsbündig auf einer Linie** –
   unabhängig davon, wie lang der Erklärungssatz daneben ist.
 - **Regler für die Leererkennung nur mit aktiver Prüfung.** Ist „Leere Seiten“

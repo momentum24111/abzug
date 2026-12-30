@@ -651,9 +651,27 @@ def _public_devices() -> list[dict]:
         item["rotate_even"] = (
             dev["rotate_even"] if isinstance(dev.get("rotate_even"), bool) else _rotate_env_default()
         )
-        item["default_source"] = str(dev.get("default_source") or "")
+        caps = _cached_caps_for(dev)
+        sources = [k for k in scanner.SOURCES if k in caps] if caps else None
+        item["sources"] = sources or None
+        src = str(dev.get("default_source") or "")
+        # Ein nicht (mehr) angebotenes Flachbett darf nicht als Vorgabe stehen bleiben.
+        if src and sources is not None and src not in sources:
+            src = ""
+        item["default_source"] = src
         out.append(item)
     return out
+
+
+def _dev_url(dev: dict | None) -> str:
+    url = str((dev or {}).get("url") or "").strip()
+    return url if not url or url.endswith("/") else url + "/"
+
+
+def _cached_caps_for(dev: dict | None) -> dict | None:
+    """Bereits bekannte Quellen eines Geraets, ohne dafuer das Netz zu fragen."""
+    url = _dev_url(dev)
+    return scanner.cached_source_caps(url=url) if url else None
 
 
 @app.get("/api/devices")
@@ -705,9 +723,11 @@ def set_active(payload: dict = Body(...)) -> dict:
     if dev_id and not dev:
         raise HTTPException(404, "Geraet nicht gefunden")
     updates = {"active_device": dev_id}
-    # Bevorzugte Quelle des Scanners gleich vorauswaehlen.
+    # Bevorzugte Quelle des Scanners gleich vorauswaehlen - aber nur, wenn
+    # dieses Geraet sie auch anbietet.
     pref = str((dev or {}).get("default_source") or "")
-    if pref in SCAN_SOURCES:
+    caps = _cached_caps_for(dev)
+    if pref in SCAN_SOURCES and (caps is None or pref in caps):
         updates["scan_source"] = pref
     store.set_settings(updates)
     # Faehigkeiten gehoeren zum Geraet: nach dem Wechsel neu ermitteln.
@@ -727,6 +747,21 @@ def active_sources() -> dict:
     caps = scanner.source_caps(url=url, timeout=4.0) if url else None
     return {
         "device": dev.get("id") or "",
+        "known": caps is not None,
+        "sources": [key for key in scanner.SOURCES if caps and key in caps] if caps else None,
+    }
+
+
+@app.get("/api/devices/{dev_id}/sources")
+def device_sources(dev_id: str) -> dict:
+    """Quellen eines bestimmten Geraets - fuer die Standardquelle in den Einstellungen."""
+    dev = next((d for d in _devices() if d["id"] == dev_id), None)
+    if not dev:
+        raise HTTPException(404, "Gerät nicht gefunden")
+    url = _dev_url(dev)
+    caps = scanner.source_caps(url=url, timeout=4.0) if url else None
+    return {
+        "device": dev_id,
         "known": caps is not None,
         "sources": [key for key in scanner.SOURCES if caps and key in caps] if caps else None,
     }
@@ -759,6 +794,9 @@ def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
         src = str(payload.get("default_source") or "")
         if src and src not in SCAN_SOURCES:
             raise HTTPException(400, "Unbekannte Quelle")
+        caps = _cached_caps_for(dev)
+        if src and caps is not None and src not in caps:
+            raise HTTPException(400, "Quelle wird von diesem Scanner nicht angeboten")
         if src:
             dev["default_source"] = src
         else:

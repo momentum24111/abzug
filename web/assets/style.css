@@ -2534,7 +2534,24 @@ body.is-reordering .page { cursor: grabbing; }
   font-size: 12.5px;
   cursor: pointer;
 }
-.device-opts .api-hint { margin: 0; }
+.device-opts .api-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--color-muted-foreground);
+}
+/* Leiser Info-Hinweis statt Haupttext */
+.device-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--color-muted-foreground);
+}
+.device-note .ico { width: 14px; height: 14px; margin-top: 1px; flex: 0 0 auto; opacity: .75; }
+.device-note > span { flex: 1 1 auto; min-width: 0; }
 .device-source-row {
   display: flex;
   align-items: center;
