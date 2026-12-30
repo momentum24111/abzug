@@ -235,8 +235,9 @@ je Version nach „Hinzugefügt / Geändert / Behoben".
 
 ## Status
 
-Version 1.2.2 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
-Duplex). Andere eSCL-Geräte sollten ebenso laufen; Rückmeldungen sind willkommen.
+Version 1.4.0 — im täglichen Einsatz mit einem Brother ADS-4300N (Einzug) und
+einem Epson ET-3950 (Einzug, Flachbett, Duplex). Andere eSCL-Geräte sollten
+ebenso laufen; Rückmeldungen sind willkommen.
 
 Bekannte Grenzen:
 
@@ -248,6 +249,18 @@ Bekannte Grenzen:
 - Die Erkennung leerer Seiten ist eine Heuristik (Tintenanteil, Helligkeit,
   Streuung). Bei sehr schwachen Vorlagen oder starkem Durchscheinen kann sie
   danebenliegen; deshalb wird nichts gelöscht, nur stillgelegt.
+
+## Mitwirkende
+
+Danke an alle, die abzug besser gemacht haben!
+
+- **[domdus](https://github.com/domdus)** — hat abzug ein Testgerüst mit pytest
+  und GitHub-Action geschenkt und eine ganze Reihe echter Fehler gefunden und
+  behoben: ehrliche Meldungen bei Scanfehlern statt immer „Kein Papier im
+  Einzug“, Prüfung der Scanner-Quellen und der Eingaben vor dem Scan, sauberes
+  Aufräumen hängender Scanaufträge, verlässliches Rückgängig nach dem
+  Zusammenfügen und ein gemeinsamer PDF-Bauweg für Download, Export und
+  Dokument-PDF. Vielen Dank!
 
 ## Lizenz
 

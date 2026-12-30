@@ -236,9 +236,9 @@ What changed between versions is in [CHANGELOG.md](CHANGELOG.md) — per version
 
 ## Status
 
-Version 1.3.0 — in daily use with an Epson ET-3950 (feeder, flatbed, duplex) and a
-Brother ADS-4300N (feeder). Other eSCL devices should work the same way; feedback is
-welcome.
+Version 1.4.0 — in daily use with a Brother ADS-4300N (feeder) and an Epson
+ET-3950 (feeder, flatbed, duplex). Other eSCL devices should work the same way;
+feedback is welcome.
 
 Known limits:
 
@@ -251,6 +251,18 @@ Known limits:
 - Blank page detection is a heuristic (ink share, brightness, spread). With very
   faint originals or heavy show-through it can be wrong; that is why nothing is
   deleted, only disabled.
+
+## Contributors
+
+Thanks to everyone who made abzug better!
+
+- **[domdus](https://github.com/domdus)** — gave abzug a pytest and GitHub
+  Actions test scaffold and found and fixed a whole series of real bugs:
+  honest error messages when a scan fails instead of always "no paper in the
+  feeder", checking the scanner's sources and the scan parameters before
+  touching the device, reliable cleanup of stale scan jobs, undo after merging
+  pages that actually restores the dividers, and one shared PDF builder for
+  download, export and document PDF. Thank you!
 
 ## License
 
