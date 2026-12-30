@@ -8,6 +8,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Neu
 
+- **Seitenreihenfolge je Scanner umdrehen.** Pro Scanner lässt sich
+  einstellen, dass die neuen Seiten eines Scans umgekehrt angehängt werden
+  (aus 6 neu gescannten Seiten wird 6, 5, 4, 3, 2, 1). Vorhandene Seiten
+  bleiben vorne; das gilt für jeden Scan und der PDF-Export folgt derselben
+  Reihenfolge wie die Übersicht.
 - **Einstellungen mit Kategorien.** Der Einstellungsdialog ist in die Bereiche
   Allgemein, Nach dem Scan, Export & Schnittstellen und Scanner gegliedert –
   am Desktop mit Kategorie-Liste links, auf dem Smartphone im Vollbild mit

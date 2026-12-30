@@ -1928,6 +1928,7 @@ function renderDeviceList() {
     const src = typeof dev.default_source === "string" ? dev.default_source : "";
     const odd = dev.rotate_odd === true;
     const even = typeof dev.rotate_even === "boolean" ? dev.rotate_even : true;
+    const rev = dev.reverse_pages === true;
     card.innerHTML = `
       <div class="device-row" data-active="${dev.id === state.activeDevice}">
         <button class="device-pick" type="button">
@@ -1961,6 +1962,11 @@ function renderDeviceList() {
           </div>
         </div>
         <p class="api-hint">Beim Wechsel zu diesem Scanner wird diese Quelle im Scanbereich vorausgewählt.</p>
+        <label class="checkline"><input type="checkbox" data-opt="reverse_pages"${rev ? " checked" : ""}>
+          <span>Neue Seiten umgekehrt anhängen (6, 5, 4 … 1)</span></label>
+        <p class="device-note"><svg class="ico" aria-hidden="true"><use href="#i-circle-help"/></svg>
+          <span>Vorhandene Seiten bleiben vorne; die neuen Seiten kommen umgekehrt dahinter.
+          Gilt für jeden Scan dieses Scanners und für den PDF-Export.</span></p>
       </div>`;
     card.querySelector(".device-text strong").textContent = dev.name;
     card.querySelector(".device-text small").textContent = dev.url;

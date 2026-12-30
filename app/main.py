@@ -485,6 +485,11 @@ def _run_scan(
         shutil.rmtree(run_dir, ignore_errors=True)
     else:
         total = before + result["pages"]
+        if _device_reverses_pages(_active_device()):
+            rev = _reverse_run_pages(sid, before)
+            if rev:
+                tech_log(f"Seitenreihenfolge umgedreht: {rev} neue Seite(n)")
+                live.data_changed()
         if (stop is not None and stop.is_set()) or result.get("aborted"):
             tech_log(f"Scan abgebrochen: {total} Seite(n) behalten")
             has = len((store.get_session(sid) or {}).get("pages") or [])
@@ -622,6 +627,29 @@ def _use_active_device() -> dict | None:
     return dev
 
 
+def _device_reverses_pages(dev: dict | None) -> bool:
+    """Geraete-Option: neue Seiten eines Laufs umgekehrt anhaengen (6 … 1)."""
+    return bool((dev or {}).get("reverse_pages"))
+
+
+def _reverse_run_pages(sid: str, before: int) -> int:
+    """Die in diesem Lauf gescannten Seiten hinter den alten umdrehen.
+
+    Vorhandene Seiten bleiben vorne, die neuen kommen als letzte bis erste
+    dahinter (z. B. alt …, 6, 5, 4, 3, 2, 1). Reihenfolge in der Uebersicht
+    und im PDF-Export ist dieselbe (eine Positionsliste in der Datenbank).
+    Gibt die Zahl der umgedrehten neuen Seiten zurueck (0 = nichts zu tun).
+    """
+    pages = (store.get_session(sid) or {}).get("pages") or []
+    ids = [p["id"] for p in pages]
+    new_count = len(ids) - before
+    if new_count < 2:
+        return 0
+    store.reorder(sid, ids[:before] + list(reversed(ids[before:])))
+    store.push_history("reorder", "Seiten umgedreht", {"sid": sid, "before": ids})
+    return new_count
+
+
 def _rotate_env_default() -> bool:
     """Bisherige globale Vorgabe fuer die Rueckseiten-Drehung (alte Konfigurationen)."""
     return os.environ.get("ABZUG_DUPLEX_ROTATE_BACK", "1") == "1"
@@ -651,6 +679,7 @@ def _public_devices() -> list[dict]:
         item["rotate_even"] = (
             dev["rotate_even"] if isinstance(dev.get("rotate_even"), bool) else _rotate_env_default()
         )
+        item["reverse_pages"] = dev.get("reverse_pages") is True
         caps = _cached_caps_for(dev)
         sources = [k for k in scanner.SOURCES if k in caps] if caps else None
         item["sources"] = sources or None
@@ -700,6 +729,8 @@ def add_device(payload: dict = Body(...)) -> dict:
         entry["rotate_odd"] = bool(payload["rotate_odd"])
     if "rotate_even" in payload:
         entry["rotate_even"] = bool(payload["rotate_even"])
+    if "reverse_pages" in payload:
+        entry["reverse_pages"] = bool(payload["reverse_pages"])
     src = str(payload.get("default_source") or "")
     if src:
         if src not in SCAN_SOURCES:
@@ -790,6 +821,8 @@ def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
         dev["rotate_odd"] = bool(payload["rotate_odd"])
     if "rotate_even" in payload:
         dev["rotate_even"] = bool(payload["rotate_even"])
+    if "reverse_pages" in payload:
+        dev["reverse_pages"] = bool(payload["reverse_pages"])
     if "default_source" in payload:
         src = str(payload.get("default_source") or "")
         if src and src not in SCAN_SOURCES:

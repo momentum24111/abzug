@@ -80,6 +80,8 @@
     "Zurück": "Back",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Rotate odd pages (1, 3, 5 …) by 180°",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Rotate even pages (2, 4, 6 …) by 180°",
+    "Neue Seiten umgekehrt anhängen (6, 5, 4 … 1)": "Append new pages in reverse order (6, 5, 4 … 1)",
+    "Vorhandene Seiten bleiben vorne; die neuen Seiten kommen umgekehrt dahinter. Gilt für jeden Scan dieses Scanners und für den PDF-Export.": "Existing pages stay first; the new pages are added behind them in reverse order. Applies to every scan with this scanner and to PDF export.",
     "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
       "Only relevant for duplex scans. Upside-down back sides (e.g. Epson ET-3950): rotate even pages. Reversing feeder (e.g. Brother ADS-4300N): switch both off.",
     "Standardquelle": "Default source",
@@ -424,6 +426,8 @@
     "Zurück": "Indietro",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Ruota di 180° le pagine dispari (1, 3, 5 …)",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Ruota di 180° le pagine pari (2, 4, 6 …)",
+    "Neue Seiten umgekehrt anhängen (6, 5, 4 … 1)": "Aggiungi le nuove pagine in ordine inverso (6, 5, 4 … 1)",
+    "Vorhandene Seiten bleiben vorne; die neuen Seiten kommen umgekehrt dahinter. Gilt für jeden Scan dieses Scanners und für den PDF-Export.": "Le pagine esistenti restano davanti; le nuove vengono aggiunte dietro in ordine inverso. Vale per ogni scansione con questo scanner e per l'esportazione PDF.",
     "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
       "Rilevante solo per le scansioni duplex. Retro capovolti (es. Epson ET-3950): ruota le pagine pari. Alimentatore a inversione (es. Brother ADS-4300N): entrambi gli interruttori spenti.",
     "Standardquelle": "Sorgente predefinita",
@@ -748,6 +752,8 @@
     "Zurück": "Atrás",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Girar 180° las páginas impares (1, 3, 5 …)",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Girar 180° las páginas pares (2, 4, 6 …)",
+    "Neue Seiten umgekehrt anhängen (6, 5, 4 … 1)": "Añadir las páginas nuevas en orden inverso (6, 5, 4 … 1)",
+    "Vorhandene Seiten bleiben vorne; die neuen Seiten kommen umgekehrt dahinter. Gilt für jeden Scan dieses Scanners und für den PDF-Export.": "Las páginas existentes quedan delante; las nuevas se añaden detrás en orden inverso. Se aplica a cada escaneo con este escáner y a la exportación a PDF.",
     "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
       "Solo relevante para escaneos dúplex. Reversos boca abajo (p. ej. Epson ET-3950): girar las páginas pares. Alimentador con inversión (p. ej. Brother ADS-4300N): ambos interruptores desactivados.",
     "Standardquelle": "Fuente predeterminada",
@@ -1072,6 +1078,8 @@
     "Zurück": "Retour",
     "Ungerade Seiten (1, 3, 5 …) um 180° drehen": "Pivoter de 180° les pages impaires (1, 3, 5 …)",
     "Gerade Seiten (2, 4, 6 …) um 180° drehen": "Pivoter de 180° les pages paires (2, 4, 6 …)",
+    "Neue Seiten umgekehrt anhängen (6, 5, 4 … 1)": "Ajouter les nouvelles pages dans l'ordre inverse (6, 5, 4 … 1)",
+    "Vorhandene Seiten bleiben vorne; die neuen Seiten kommen umgekehrt dahinter. Gilt für jeden Scan dieses Scanners und für den PDF-Export.": "Les pages existantes restent en tête ; les nouvelles s'ajoutent derrière dans l'ordre inverse. Valide pour chaque scan avec ce scanner et pour l'export PDF.",
     "Nur bei Duplex-Scans relevant. Kopfstehende Rückseiten (z. B. Epson ET-3950): gerade Seiten drehen. Wendeeinzug (z. B. Brother ADS-4300N): beide Schalter aus.":
       "Pertinent uniquement pour les scans recto-verso. Versos à l'envers (p. ex. Epson ET-3950) : pivoter les pages paires. Chargeur avec retournement (p. ex. Brother ADS-4300N) : désactiver les deux interrupteurs.",
     "Standardquelle": "Source par défaut",

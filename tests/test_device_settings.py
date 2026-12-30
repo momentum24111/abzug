@@ -41,6 +41,10 @@ def test_device_api_stores_options(client, monkeypatch):
     assert r.status_code == 200
     dev = r.json()["devices"][0]
     assert (dev["rotate_odd"], dev["rotate_even"], dev["default_source"]) == (False, False, "adf")
+    assert dev["reverse_pages"] is False
+    # Seitenreihenfolge umdrehen laesst sich je Geraet setzen.
+    r = client.put(f"/api/devices/{dev_id}", json={"reverse_pages": True})
+    assert r.status_code == 200 and r.json()["devices"][0]["reverse_pages"] is True
     # Einzelnes Feld aendern laesst die anderen in Ruhe und Name/URL bleiben.
     r = client.put(f"/api/devices/{dev_id}", json={"rotate_even": True})
     assert r.status_code == 200
@@ -84,6 +88,41 @@ def test_sources_endpoint_and_rejected_default_source(client, monkeypatch):
     dev = next(d for d in client.get("/api/devices").json()["devices"] if d["id"] == dev_id)
     assert dev["default_source"] == "adf"
     assert dev["sources"] == ["adf", "adf-duplex"]
+
+
+def test_reverse_pages_setting(main_mod, store, monkeypatch):
+    """Geraete-Option reverse_pages: neue Seiten kommen umgekehrt hinter die alten."""
+    monkeypatch.setattr(scanner, "write_airscan_conf", lambda items: None)
+
+    def fake_scan(**kwargs):
+        for n in range(6):
+            page = kwargs["target_dir"] / f"p-{n}.jpg"
+            page.write_bytes(b"")
+            kwargs["on_page"](page)
+        return {"device": "airscan:e0:X", "pages": 6, "returncode": 0, "error": None,
+                "empty_feeder": False, "log": ""}
+
+    monkeypatch.setattr(scanner, "scan", fake_scan)
+    monkeypatch.setattr(main_mod, "_use_active_device", lambda: None)
+    monkeypatch.setattr(main_mod, "_device_arg", lambda: "airscan:e0:X")
+    dev = {"id": "brother", "name": "Brother", "url": "https://10.0.0.9/eSCL/",
+           "rotate_odd": False, "rotate_even": False, "reverse_pages": True}
+    store.set_settings({"devices": json.dumps([dev]), "active_device": "brother"})
+    # Bestehender Vorgang mit drei Seiten: sie bleiben vorne.
+    sid = store.create_session("adf-duplex", 300, "Color")
+    old_ids = []
+    for n in range(3):
+        path = store.session_dir(sid) / f"old-{n}.jpg"
+        path.write_bytes(b"")
+        old_ids.append(store.add_page(sid, path))
+    store.set_session(sid, "done", "3 Seiten")
+
+    main_mod._run_scan(sid, "adf-duplex", 300, "Color", 6, threading.Event(), {}, new_session=False)
+    pages = store.get_session(sid)["pages"]
+    assert [p["id"] for p in pages[:3]] == old_ids
+    # Die sechs neuen (Dateiname endet auf -001 … -006 je Lauf) stehen umgekehrt dahinter.
+    suffixes = [p["file"].rsplit("-", 1)[1] for p in pages[3:]]
+    assert suffixes == ["006.jpg", "005.jpg", "004.jpg", "003.jpg", "002.jpg", "001.jpg"]
 
 
 def test_scan_rotates_per_device(main_mod, store, monkeypatch):
