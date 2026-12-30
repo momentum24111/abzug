@@ -236,7 +236,7 @@ What changed between versions is in [CHANGELOG.md](CHANGELOG.md) — per version
 
 ## Status
 
-Version 1.4.0 — in daily use with a Brother ADS-4300N (feeder) and an Epson
+Version 1.5.0 — in daily use with a Brother ADS-4300N (feeder) and an Epson
 ET-3950 (feeder, flatbed, duplex). Other eSCL devices should work the same way;
 feedback is welcome.
 

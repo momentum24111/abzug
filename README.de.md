@@ -235,7 +235,7 @@ je Version nach „Hinzugefügt / Geändert / Behoben".
 
 ## Status
 
-Version 1.4.0 — im täglichen Einsatz mit einem Brother ADS-4300N (Einzug) und
+Version 1.5.0 — im täglichen Einsatz mit einem Brother ADS-4300N (Einzug) und
 einem Epson ET-3950 (Einzug, Flachbett, Duplex). Andere eSCL-Geräte sollten
 ebenso laufen; Rückmeldungen sind willkommen.
 
