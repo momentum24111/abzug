@@ -155,7 +155,7 @@ in SQLite. Environment variables are a fallback and for special cases:
 | Variable | Meaning |
 |---|---|
 | `ABZUG_DATA` | Data directory, default `/var/lib/abzug` |
-| `ABZUG_DUPLEX_ROTATE_BACK` | `1` rotates every second page on duplex (default) |
+| `ABZUG_DUPLEX_ROTATE_BACK` | Fallback for devices without their own setting: `1` rotates even pages on duplex (default) |
 | `ABZUG_TLS_INSECURE` | `1` allows self-signed certificates at the archive |
 | `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Fallback when nothing is set in the interface |
 | `PAPRA_URL`, `PAPRA_TOKEN`, `PAPRA_ORG_ID` | Fallback for Papra |

@@ -628,7 +628,10 @@ async function toggleBlank(pid, disabled) {
 /* Trennlinien in Dialogen nur zeigen, wenn der Inhalt scrollt. */
 function syncDialogScroll(dlg) {
   if (!dlg || !dlg.open) return;
-  const scrolls = dlg.scrollHeight > dlg.clientHeight + 1;
+  let scrolls = dlg.scrollHeight > dlg.clientHeight + 1;
+  // Einstellungen scrollen im eigenen Inhaltsbereich, nicht im Dialog selbst.
+  const body = dlg.querySelector(".settings-body");
+  if (body && body.offsetParent !== null) scrolls = body.scrollHeight > body.clientHeight + 1;
   dlg.dataset.scroll = scrolls ? "true" : "false";
 }
 
@@ -1901,6 +1904,8 @@ async function selectDevice(id) {
     $("#device-menu").hidden = true;
     $("#btn-device-menu").setAttribute("aria-expanded", "false");
     toast(`Scanner: ${activeDevice()?.name || id}`, "ok", 2500);
+    // Der Server hat die Standardquelle des Scanners gesetzt.
+    await refreshScanSettings();
   } catch (err) {
     toast(`Auswahl fehlgeschlagen: ${err.message}`, "error");
   }
@@ -1908,32 +1913,67 @@ async function selectDevice(id) {
 
 function renderDeviceList() {
   const list = $("#device-list");
+  if (!list) return;
   list.innerHTML = "";
   if (!state.devices.length) {
     list.innerHTML = '<p class="muted">Noch kein Scanner hinterlegt.</p>';
     return;
   }
   state.devices.forEach((dev) => {
-    const row = document.createElement("div");
-    row.className = "device-row";
-    row.dataset.active = String(dev.id === state.activeDevice);
-    row.innerHTML = `
-      <button class="device-pick" type="button">
-        <svg class="ico" aria-hidden="true"><use href="${dev.id === state.activeDevice ? "#i-check" : "#i-printer"}"/></svg>
-        <span class="device-text"><strong>${dev.name}</strong><small>${dev.url}</small></span>
-      </button>
-      <button class="icon-btn" type="button" title="Scanner bearbeiten" aria-label="Scanner bearbeiten">
-        <svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>
-      </button>
-      <button class="icon-btn" type="button" title="Scanner entfernen" aria-label="Scanner entfernen">
-        <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
-      </button>`;
-    row.querySelector(".device-pick").addEventListener("click", async () => {
+    const card = document.createElement("div");
+    card.className = "device-card";
+    card.dataset.active = String(dev.id === state.activeDevice);
+    const src = typeof dev.default_source === "string" ? dev.default_source : "";
+    const odd = dev.rotate_odd === true;
+    const even = typeof dev.rotate_even === "boolean" ? dev.rotate_even : true;
+    card.innerHTML = `
+      <div class="device-row" data-active="${dev.id === state.activeDevice}">
+        <button class="device-pick" type="button">
+          <svg class="ico" aria-hidden="true"><use href="${dev.id === state.activeDevice ? "#i-check" : "#i-printer"}"/></svg>
+          <span class="device-text"><strong></strong><small></small></span>
+        </button>
+        <button class="icon-btn" type="button" title="Scanner bearbeiten" aria-label="Scanner bearbeiten">
+          <svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>
+        </button>
+        <button class="icon-btn" type="button" title="Scanner entfernen" aria-label="Scanner entfernen">
+          <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
+        </button>
+      </div>
+      <div class="device-opts">
+        <label class="checkline"><input type="checkbox" data-opt="rotate_odd"${odd ? " checked" : ""}>
+          <span>Ungerade Seiten (1, 3, 5 …) um 180° drehen</span></label>
+        <label class="checkline"><input type="checkbox" data-opt="rotate_even"${even ? " checked" : ""}>
+          <span>Gerade Seiten (2, 4, 6 …) um 180° drehen</span></label>
+        <p class="api-hint">Gilt nur bei Duplex-Scans. Manche Scanner liefern die Rückseite kopfstehend
+          (z. B. Epson ET-3950) – dann gerade Seiten drehen. Scanner mit Wendeeinzug (z. B. Brother
+          ADS-4300N) liefern sie richtig herum – dann beide Schalter aus.</p>
+        <div class="device-source-row">
+          <span class="label">Standardquelle</span>
+          <div class="mark-menu field-menu device-source-menu">
+            <button class="control control-button" type="button"
+                    aria-haspopup="menu" aria-expanded="false">
+              <span class="source-label"></span>
+              <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div class="device-menu" role="menu" hidden></div>
+          </div>
+        </div>
+        <p class="api-hint">Beim Wechsel zu diesem Scanner wird diese Quelle im Scanbereich vorausgewählt.</p>
+      </div>`;
+    card.querySelector(".device-text strong").textContent = dev.name;
+    card.querySelector(".device-text small").textContent = dev.url;
+    card.querySelector(".source-label").textContent = sourceChoiceLabel(src);
+
+    card.querySelector(".device-pick").addEventListener("click", async () => {
       await selectDevice(dev.id);
       renderDeviceList();
     });
-    row.querySelectorAll(".icon-btn")[0].addEventListener("click", () => startEditDevice(dev));
-    row.querySelectorAll(".icon-btn")[1].addEventListener("click", async () => {
+    const iconBtns = card.querySelectorAll(".device-row .icon-btn");
+    iconBtns[0].addEventListener("click", () => {
+      startEditDevice(dev);
+      $("#device-form").scrollIntoView({ block: "nearest" });
+    });
+    iconBtns[1].addEventListener("click", async () => {
       const ok = await confirmDialog(
         "Scanner entfernen?",
         `„${dev.name}“ wird aus der Liste entfernt. Gescannte Seiten bleiben erhalten.`,
@@ -1942,10 +1982,99 @@ function renderDeviceList() {
       if (!ok) return;
       await api.call(`/api/devices/${dev.id}`, { method: "DELETE" });
       await loadDevices();
+      renderDeviceList();
     });
-    list.append(row);
+    card.querySelectorAll("input[data-opt]").forEach((box) => {
+      box.addEventListener("change", () => {
+        saveDevicePatch(dev.id, { [box.dataset.opt]: box.checked });
+      });
+    });
+
+    const wrap = card.querySelector(".device-source-menu");
+    const menuBtn = wrap.querySelector("[aria-haspopup='menu']");
+    const menu = wrap.querySelector(".device-menu");
+    DEVICE_SOURCE_CHOICES.forEach((choice) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "menu-item";
+      item.dataset.active = String(choice.value === src);
+      item.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span></span>';
+      item.querySelector("span").textContent = choice.label;
+      item.addEventListener("click", () => {
+        menu.hidden = true;
+        menuBtn.setAttribute("aria-expanded", "false");
+        saveDevicePatch(dev.id, { default_source: choice.value });
+      });
+      menu.append(item);
+    });
+    menuBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      menu.hidden = !menu.hidden;
+      menuBtn.setAttribute("aria-expanded", String(!menu.hidden));
+      if (!menu.hidden) {
+        placeMenu(menu);
+        requestAnimationFrame(() => placeMenu(menu));
+      }
+    });
+    list.append(card);
   });
 }
+
+const DEVICE_SOURCE_CHOICES = [
+  { value: "", label: "Keine Vorgabe" },
+  { value: "adf-duplex", label: "Duplex" },
+  { value: "adf", label: "Einzug" },
+  { value: "flatbed", label: "Flachbett" },
+];
+
+function sourceChoiceLabel(value) {
+  const found = DEVICE_SOURCE_CHOICES.find((c) => c.value === value);
+  return (found || DEVICE_SOURCE_CHOICES[0]).label;
+}
+
+/** Einzelne Geraete-Option sofort speichern (Schalter, Standardquelle). */
+async function saveDevicePatch(devId, patch) {
+  try {
+    const res = await api.call(`/api/devices/${encodeURIComponent(devId)}`, {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    });
+    state.devices = res.devices || state.devices;
+    renderDevicePill();
+    renderDeviceList();
+    if (res.warn) toast(`Hinweis: ${res.warn}`, "error", 8000);
+    toast("Scanner-Einstellung gespeichert", "ok", 2500);
+    if (state.activeDevice === devId) {
+      await refreshScanSettings();
+      loadSources();
+    }
+  } catch (err) {
+    toast(`Nicht gespeichert: ${err.message}`, "error");
+    renderDeviceList();
+  }
+}
+
+/** Nur die Scaneinstellungen nachladen - Eingaben im Dialog bleiben unberuehrt. */
+async function refreshScanSettings() {
+  try {
+    const data = await api.call("/api/settings");
+    if (data && data.scan) setScanSettings(data.scan);
+  } catch (err) {
+    console.warn(err);
+  }
+}
+
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest(".device-source-menu")) return;
+  $$(".device-source-menu").forEach((wrap) => {
+    const menu = wrap.querySelector(".device-menu");
+    const btn = wrap.querySelector("[aria-haspopup='menu']");
+    if (menu && !menu.hidden) {
+      menu.hidden = true;
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    }
+  });
+});
 
 $("#btn-device-menu").addEventListener("click", (ev) => {
   ev.stopPropagation();
@@ -1965,9 +2094,8 @@ document.addEventListener("click", (ev) => {
 });
 
 function openDeviceDialog() {
-  renderDeviceList();
   stopEditDevice();
-  $("#device-dialog").showModal();
+  openSettings({ cat: "devices" });
 }
 
 $("#dev-discover").addEventListener("click", async () => {
@@ -2264,11 +2392,77 @@ async function loadTargets() {
   }
 }
 
-$("#btn-settings").addEventListener("click", async () => {
-  await loadSettings();
-  $("#settings-dialog").showModal();
-});
+$("#btn-settings").addEventListener("click", () => openSettings());
 $("#settings-save").addEventListener("click", saveSettings);
+
+/* ------------------------------------------------------------------ Einstellungen: Kategorien */
+const SETTINGS_CATS = {
+  general: "Allgemein",
+  scan: "Nach dem Scan",
+  export: "Export & Schnittstellen",
+  devices: "Scanner",
+};
+const SETTINGS_MOBILE = window.matchMedia("(max-width: 720px)");
+const settingsUI = { cat: "general", overview: true };
+
+function applySettingsView() {
+  const dlg = $("#settings-dialog");
+  if (!dlg) return;
+  const mobile = SETTINGS_MOBILE.matches;
+  const overview = mobile && settingsUI.overview;
+  dlg.dataset.view = mobile ? (overview ? "overview" : "detail") : "detail";
+  const back = $("#settings-back");
+  if (back) back.hidden = !(mobile && !overview);
+  const title = $("#settings-title");
+  if (title) {
+    title.textContent = mobile && !overview ? SETTINGS_CATS[settingsUI.cat] || "Einstellungen" : "Einstellungen";
+  }
+  $$("#settings-nav .settings-cat").forEach((b) => {
+    b.setAttribute("aria-current", String(!overview && b.dataset.cat === settingsUI.cat));
+  });
+  $$("#settings-form .settings-pane").forEach((p) => {
+    p.hidden = p.dataset.pane !== settingsUI.cat;
+  });
+  const save = $("#settings-save");
+  const cancel = $("#settings-cancel");
+  if (save) save.hidden = overview;
+  if (cancel) cancel.textContent = overview ? "Schließen" : "Abbrechen";
+}
+
+async function openSettings(opts = {}) {
+  const dlg = $("#settings-dialog");
+  if (!dlg) return;
+  if (opts.cat && SETTINGS_CATS[opts.cat]) settingsUI.cat = opts.cat;
+  settingsUI.overview = opts.overview != null ? Boolean(opts.overview) : SETTINGS_MOBILE.matches;
+  await Promise.all([loadSettings(), loadDevices()]);
+  applySettingsView();
+  if (!dlg.open) dlg.showModal();
+  renderDeviceList();
+}
+
+$$("#settings-nav .settings-cat").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    settingsUI.cat = btn.dataset.cat;
+    settingsUI.overview = false;
+    closeAllMenus();
+    applySettingsView();
+    const body = $(".settings-body");
+    if (body) body.scrollTop = 0;
+  });
+});
+
+$("#settings-back")?.addEventListener("click", () => {
+  settingsUI.overview = true;
+  closeAllMenus();
+  applySettingsView();
+});
+
+SETTINGS_MOBILE.addEventListener("change", () => {
+  const dlg = $("#settings-dialog");
+  if (!dlg || !dlg.open) return;
+  if (!SETTINGS_MOBILE.matches) settingsUI.overview = false;
+  applySettingsView();
+});
 async function clearToken(target) {
   const label = target === "paperless" ? "Paperless-ngx" : "Papra";
   try {

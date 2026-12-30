@@ -2438,3 +2438,156 @@ body.is-reordering .page { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) {
   .discover-loading .load-ring { animation-duration: 1.6s !important; }
 }
+
+/* ============================================================ Einstellungen mit Kategorien */
+.dialog.dialog-wide.settings-dialog {
+  width: min(940px, 94vw);
+  max-width: min(940px, 94vw);
+  height: min(86dvh, 840px);
+  max-height: min(86dvh, 900px);
+  overflow: hidden;
+}
+.settings-dialog > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#settings-back { margin-left: -8px; flex: 0 0 auto; }
+#settings-title { flex: 1 1 auto; min-width: 0; }
+.dialog.settings-dialog > .settings-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 10px 16px;
+  border-right: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-muted) 35%, var(--color-card));
+  overflow-y: auto;
+}
+.settings-cat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-cat:hover { background: var(--color-muted); color: var(--color-foreground); }
+.settings-cat[aria-current="true"] {
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-weight: 600;
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+.settings-cat > span { flex: 1 1 auto; min-width: 0; }
+.settings-cat .cat-chevron { display: none; margin-left: auto; width: 16px; height: 16px; transform: rotate(-90deg); }
+.settings-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px 24px;
+}
+.settings-pane { display: flex; flex-direction: column; gap: 16px; }
+.settings-pane[hidden] { display: none !important; }
+.settings-intro { margin: 0; font-size: 12.5px; line-height: 1.45; }
+
+/* Geraetekarten mit eigenen Optionen */
+.device-list { margin-bottom: 0; }
+.device-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+.device-card[data-active="true"] {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+}
+.device-card .device-row { border: 0; padding: 0; }
+.device-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-hairline);
+}
+.device-opts .checkline {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.device-opts .api-hint { margin: 0; }
+.device-source-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.device-source-row > .label { flex: 0 0 auto; }
+.device-source-row .device-source-menu { flex: 1 1 200px; min-width: 0; }
+.settings-pane .settings-actions .spacer { flex: 1 1 auto; }
+
+/* Mobil: Vollbild, erst Kategorien, dann eine Kategorie mit Zurueck */
+@media (max-width: 720px) {
+  .dialog.dialog-wide.settings-dialog,
+  .dialog.settings-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .settings-dialog > h2 { padding: 14px 16px 10px; font-size: 17px; }
+  .dialog.settings-dialog > .settings-shell {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .settings-dialog .settings-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 10px;
+    padding: 8px 16px 18px;
+    border-right: 0;
+    background: transparent;
+    overflow-y: auto;
+  }
+  .settings-dialog .settings-cat {
+    padding: 16px 14px;
+    gap: 12px;
+    font-size: 14.5px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: var(--color-card);
+    color: var(--color-foreground);
+  }
+  .settings-dialog .settings-cat .cat-chevron { display: inline-block; }
+  .settings-dialog[data-view="overview"] .settings-body { display: none; }
+  .settings-dialog[data-view="detail"] .settings-nav { display: none; }
+  .settings-dialog .settings-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 14px 16px 20px;
+  }
+  .settings-dialog > .dialog-actions { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+}

@@ -6,6 +6,18 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Einstellungen mit Kategorien.** Der Einstellungsdialog ist in die Bereiche
+  Allgemein, Nach dem Scan, Export & Schnittstellen und Scanner gegliedert –
+  am Desktop mit Kategorie-Liste links, auf dem Smartphone im Vollbild mit
+  Übersicht zuerst und Zurück-Pfeil in der Kategorie.
+- **Scanner-Einstellungen je Gerät.** Pro eingerichtetem Scanner lässt sich
+  einstellen, ob ungerade (1, 3, 5 …) oder gerade (2, 4, 6 …) Seiten bei
+  Duplex-Scans um 180° gedreht werden, und welche Quelle vorausgewählt ist.
+  So bekommt der Brother ohne Wendebedarf keine Drehung, der Epson dagegen
+  gerade Seiten. Die Scanner-Verwaltung liegt jetzt in den Einstellungen.
+
 ### Geändert
 
 - **Schalter in den Einstellungen stehen rechtsbündig auf einer Linie** –

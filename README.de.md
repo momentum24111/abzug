@@ -152,7 +152,7 @@ SQLite. Umgebungsvariablen sind nur Rückfall bzw. für Sonderfälle:
 | Variable | Bedeutung |
 |---|---|
 | `ABZUG_DATA` | Datenverzeichnis, Standard `/var/lib/abzug` |
-| `ABZUG_DUPLEX_ROTATE_BACK` | `1` dreht jede zweite Seite bei Duplex (Standard) |
+| `ABZUG_DUPLEX_ROTATE_BACK` | Rückfall für Geräte ohne eigene Einstellung: `1` dreht gerade Seiten bei Duplex (Standard) |
 | `ABZUG_TLS_INSECURE` | `1` erlaubt selbstsignierte Zertifikate am Archiv |
 | `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Rückfall, wenn nichts in der Oberfläche steht |
 | `PAPRA_URL`, `PAPRA_TOKEN`, `PAPRA_ORG_ID` | Rückfall für Papra |

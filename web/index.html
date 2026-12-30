@@ -330,169 +330,199 @@
   </div>
 </dialog>
 
-<dialog id="device-dialog" class="dialog dialog-wide">
-  <h2>Scanner</h2>
-  <p class="muted dialog-intro">Ein Scanner wird über seine eSCL-Adresse angesprochen, meist
-    <code>http://IP/eSCL/</code> oder <code>https://IP/eSCL/</code>. Die Adresse steht in der
-    Netzwerkübersicht des Druckers.</p>
+<dialog id="settings-dialog" class="dialog dialog-wide settings-dialog" data-view="overview">
+  <h2>
+    <button id="settings-back" class="icon-btn settings-back" type="button" aria-label="Zurück" hidden>
+      <svg class="ico" aria-hidden="true"><use href="#i-arrow-left"/></svg>
+    </button>
+    <span id="settings-title">Einstellungen</span>
+  </h2>
 
-  <div id="device-list" class="device-list"></div>
+  <div id="settings-shell" class="settings-shell">
+    <nav id="settings-nav" class="settings-nav" aria-label="Bereiche">
+      <button class="settings-cat" type="button" data-cat="general" aria-current="true">
+        <svg class="ico" aria-hidden="true"><use href="#i-settings-2"/></svg>
+        <span>Allgemein</span>
+        <svg class="ico cat-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button class="settings-cat" type="button" data-cat="scan">
+        <svg class="ico" aria-hidden="true"><use href="#i-scan-line"/></svg>
+        <span>Nach dem Scan</span>
+        <svg class="ico cat-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button class="settings-cat" type="button" data-cat="export">
+        <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>
+        <span>Export &amp; Schnittstellen</span>
+        <svg class="ico cat-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button class="settings-cat" type="button" data-cat="devices">
+        <svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg>
+        <span>Scanner</span>
+        <svg class="ico cat-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+    </nav>
 
-  <form id="device-form" class="device-form">
-    <div class="field-row">
-      <div class="field">
-        <label class="label" for="dev-name">Name</label>
-        <input id="dev-name" class="control" type="text" placeholder="z. B. Drucker Büro" autocomplete="off">
-      </div>
-      <div class="field">
-        <label class="label" for="dev-url">Adresse</label>
-        <input id="dev-url" class="control" type="text" placeholder="http://192.168.1.50/eSCL/" autocomplete="off">
-      </div>
+    <div id="settings-form" class="settings-body">
+      <section class="settings-pane" data-pane="general">
+        <div class="field archive-block design-block lang-block">
+          <div class="block-title">Sprache</div>
+          <div class="lang-menu field-menu mark-menu" id="lang-menu">
+            <button id="btn-lang" class="control control-button" type="button"
+                    aria-haspopup="menu" aria-expanded="false">
+              <span id="lang-label">Deutsch</span>
+              <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div id="lang-menu-list" class="device-menu" role="menu" hidden></div>
+          </div>
+        </div>
+
+        <div class="field archive-block design-block">
+          <div class="block-title">Design</div>
+          <div class="segmented theme-switch" role="radiogroup" aria-label="Design">
+            <label class="seg">
+              <input type="radio" name="theme" value="auto" checked>
+              <span><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg>Automatisch</span>
+            </label>
+            <label class="seg">
+              <input type="radio" name="theme" value="light">
+              <span><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>Hell</span>
+            </label>
+            <label class="seg">
+              <input type="radio" name="theme" value="dark">
+              <span><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg>Dunkel</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field archive-block design-block info-block">
+          <div class="block-title">Weitere Informationen</div>
+          <div class="block-body info-actions">
+            <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noopener">API-Dokumentation</a>
+            <a class="btn btn-ghost btn-sm" href="/api/log" target="_blank" rel="noopener">Technisches Protokoll</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-pane" data-pane="scan" hidden>
+        <div class="field archive-block design-block blank-block">
+          <div class="block-title">Leere Seiten</div>
+          <div class="block-body">
+            <label class="checkline"><input type="checkbox" id="blank-auto" checked>
+              Nach jedem Scan automatisch prüfen</label>
+            <div class="blank-level">
+              <input id="blank-level" class="range" type="range" min="1" max="10" step="1" value="5"
+                     aria-describedby="blank-hint" aria-label="Empfindlichkeit">
+              <output id="blank-level-value" for="blank-level">5</output>
+            </div>
+            <p id="blank-hint" class="api-hint">Empfohlen: 5 (Standard). Höher = mehr Seiten
+              gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.</p>
+          </div>
+        </div>
+
+        <div class="field archive-block design-block deskew-block">
+          <div class="block-title">Ausrichtung</div>
+          <div class="block-body">
+            <label class="checkline"><input type="checkbox" id="orient-auto">
+              Querformat und Kopfstand nach jedem Scan automatisch drehen</label>
+            <label class="checkline"><input type="checkbox" id="deskew-auto">
+              Schiefe Seiten nach jedem Scan automatisch begradigen</label>
+            <p id="deskew-hint" class="api-hint">Gerade gezogen werden nur kleine
+              Schieflagen (bis 8°). Das A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-pane" data-pane="export" hidden>
+        <div class="field archive-block design-block api-block">
+          <div class="block-title">Schnittstelle</div>
+          <div class="block-body">
+            <div class="settings-actions">
+              <button type="button" id="btn-api-create" class="btn btn-ghost btn-sm">API-Schlüssel erzeugen</button>
+              <button type="button" id="btn-api-delete" class="btn btn-ghost btn-sm">Löschen</button>
+              <span id="api-state" class="doc-state"></span>
+            </div>
+            <div id="api-reveal" class="api-reveal" hidden>
+              <code id="api-key-value"></code>
+              <button type="button" id="btn-api-copy" class="btn btn-ghost btn-sm">Kopieren</button>
+              <p class="api-hint">Der Schlüssel wird nur dieses eine Mal angezeigt.</p>
+            </div>
+            <p class="api-hint">Andere Programme können scannen, Seiten verwalten und
+              exportieren. Dafür ist ein API-Schlüssel nötig.</p>
+          </div>
+        </div>
+
+        <fieldset class="field archive-block">
+          <legend class="label">Paperless-ngx</legend>
+          <label class="label" for="pl-url">Adresse</label>
+          <input id="pl-url" class="control" type="url" placeholder="http://paperless.local:8000" autocomplete="off">
+          <label class="label" for="pl-token">Token</label>
+          <input id="pl-token" class="control" type="password" placeholder="wird nicht angezeigt" autocomplete="new-password">
+          <div class="settings-actions">
+            <button type="button" id="pl-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
+            <button type="button" id="pl-clear" class="btn btn-sm btn-ghost token-clear" disabled>
+              <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg> Token löschen
+            </button>
+            <span id="pl-state" class="doc-state"></span>
+          </div>
+        </fieldset>
+
+        <fieldset class="field archive-block">
+          <legend class="label">Papra</legend>
+          <label class="label" for="pa-url">Adresse</label>
+          <input id="pa-url" class="control" type="url" placeholder="http://papra.local:1221" autocomplete="off">
+          <label class="label" for="pa-org">Organisation</label>
+          <input id="pa-org" class="control" type="text" placeholder="Organisations-ID" autocomplete="off">
+          <label class="label" for="pa-token">Token</label>
+          <input id="pa-token" class="control" type="password" placeholder="wird nicht angezeigt" autocomplete="new-password">
+          <div class="settings-actions">
+            <button type="button" id="pa-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
+            <button type="button" id="pa-clear" class="btn btn-sm btn-ghost token-clear" disabled>
+              <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg> Token löschen
+            </button>
+            <span id="pa-state" class="doc-state"></span>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="settings-pane" data-pane="devices" hidden>
+        <p class="muted settings-intro">Ein Scanner wird über seine eSCL-Adresse angesprochen, meist
+          <code>http://IP/eSCL/</code> oder <code>https://IP/eSCL/</code>. Die Adresse steht in der
+          Netzwerkübersicht des Druckers.</p>
+
+        <div id="device-list" class="device-list"></div>
+
+        <form id="device-form" class="device-form">
+          <div class="field-row">
+            <div class="field">
+              <label class="label" for="dev-name">Name</label>
+              <input id="dev-name" class="control" type="text" placeholder="z. B. Drucker Büro" autocomplete="off">
+            </div>
+            <div class="field">
+              <label class="label" for="dev-url">Adresse</label>
+              <input id="dev-url" class="control" type="text" placeholder="http://192.168.1.50/eSCL/" autocomplete="off">
+            </div>
+          </div>
+          <div class="field device-mac-field">
+            <label class="label" for="dev-mac">MAC-Adresse (optional, zum Aufwecken)</label>
+            <input id="dev-mac" class="control" type="text" placeholder="z. B. 9C:69:D3:C8:BB:0E" autocomplete="off">
+          </div>
+          <div class="settings-actions">
+            <button type="button" id="dev-discover" class="btn btn-ghost btn-sm">Geräte im Netz suchen</button>
+            <button type="button" id="dev-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
+            <span id="dev-state" class="doc-state"></span>
+            <span class="spacer"></span>
+            <button type="button" id="dev-cancel" class="btn btn-ghost btn-sm" hidden>Abbrechen</button>
+            <button type="button" id="dev-add" class="btn btn-accent btn-sm">Hinzufügen</button>
+          </div>
+        </form>
+
+        <div id="dev-found" class="device-list" hidden></div>
+      </section>
     </div>
-    <div class="field device-mac-field">
-      <label class="label" for="dev-mac">MAC-Adresse (optional, zum Aufwecken)</label>
-      <input id="dev-mac" class="control" type="text" placeholder="z. B. 9C:69:D3:C8:BB:0E" autocomplete="off">
-    </div>
-    <div class="settings-actions">
-      <button type="button" id="dev-discover" class="btn btn-ghost btn-sm">Geräte im Netz suchen</button>
-      <button type="button" id="dev-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
-      <span id="dev-state" class="doc-state"></span>
-      <span class="spacer"></span>
-      <button type="button" id="dev-cancel" class="btn btn-ghost btn-sm" hidden>Abbrechen</button>
-      <button type="button" id="dev-add" class="btn btn-accent btn-sm">Hinzufügen</button>
-    </div>
-  </form>
-
-  <div id="dev-found" class="device-list" hidden></div>
-
-  <div class="dialog-actions">
-    <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Schließen</button>
   </div>
-</dialog>
-
-<dialog id="settings-dialog" class="dialog dialog-wide">
-  <h2>Einstellungen</h2>
-
-  <form id="settings-form" class="settings-grid">
-    <div class="field archive-block design-block lang-block">
-      <div class="block-title">Sprache</div>
-      <div class="lang-menu field-menu mark-menu" id="lang-menu">
-        <button id="btn-lang" class="control control-button" type="button"
-                aria-haspopup="menu" aria-expanded="false">
-          <span id="lang-label">Deutsch</span>
-          <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
-        </button>
-        <div id="lang-menu-list" class="device-menu" role="menu" hidden></div>
-      </div>
-    </div>
-
-    <div class="field archive-block design-block">
-      <div class="block-title">Design</div>
-      <div class="segmented theme-switch" role="radiogroup" aria-label="Design">
-        <label class="seg">
-          <input type="radio" name="theme" value="auto" checked>
-          <span><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg>Automatisch</span>
-        </label>
-        <label class="seg">
-          <input type="radio" name="theme" value="light">
-          <span><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>Hell</span>
-        </label>
-        <label class="seg">
-          <input type="radio" name="theme" value="dark">
-          <span><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg>Dunkel</span>
-        </label>
-      </div>
-    </div>
-
-    <fieldset class="field archive-block">
-      <legend class="label">Paperless-ngx</legend>
-      <label class="label" for="pl-url">Adresse</label>
-      <input id="pl-url" class="control" type="url" placeholder="http://paperless.local:8000" autocomplete="off">
-      <label class="label" for="pl-token">Token</label>
-      <input id="pl-token" class="control" type="password" placeholder="wird nicht angezeigt" autocomplete="new-password">
-      <div class="settings-actions">
-        <button type="button" id="pl-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
-        <button type="button" id="pl-clear" class="btn btn-sm btn-ghost token-clear" disabled>
-          <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg> Token löschen
-        </button>
-        <span id="pl-state" class="doc-state"></span>
-      </div>
-    </fieldset>
-
-    <fieldset class="field archive-block">
-      <legend class="label">Papra</legend>
-      <label class="label" for="pa-url">Adresse</label>
-      <input id="pa-url" class="control" type="url" placeholder="http://papra.local:1221" autocomplete="off">
-      <label class="label" for="pa-org">Organisation</label>
-      <input id="pa-org" class="control" type="text" placeholder="Organisations-ID" autocomplete="off">
-      <label class="label" for="pa-token">Token</label>
-      <input id="pa-token" class="control" type="password" placeholder="wird nicht angezeigt" autocomplete="new-password">
-      <div class="settings-actions">
-        <button type="button" id="pa-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
-        <button type="button" id="pa-clear" class="btn btn-sm btn-ghost token-clear" disabled>
-          <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg> Token löschen
-        </button>
-        <span id="pa-state" class="doc-state"></span>
-      </div>
-    </fieldset>
-
-    <div class="field archive-block design-block blank-block">
-      <div class="block-title">Leere Seiten</div>
-      <div class="block-body">
-        <label class="checkline"><input type="checkbox" id="blank-auto" checked>
-          Nach jedem Scan automatisch prüfen</label>
-        <div class="blank-level">
-          <input id="blank-level" class="range" type="range" min="1" max="10" step="1" value="5"
-                 aria-describedby="blank-hint" aria-label="Empfindlichkeit">
-          <output id="blank-level-value" for="blank-level">5</output>
-        </div>
-        <p id="blank-hint" class="api-hint">Empfohlen: 5 (Standard). Höher = mehr Seiten
-          gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.</p>
-      </div>
-    </div>
-
-    <div class="field archive-block design-block deskew-block">
-      <div class="block-title">Ausrichtung</div>
-      <div class="block-body">
-        <label class="checkline"><input type="checkbox" id="orient-auto">
-          Querformat und Kopfstand nach jedem Scan automatisch drehen</label>
-        <label class="checkline"><input type="checkbox" id="deskew-auto">
-          Schiefe Seiten nach jedem Scan automatisch begradigen</label>
-        <p id="deskew-hint" class="api-hint">Gerade gezogen werden nur kleine
-          Schieflagen (bis 8°). Das A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.</p>
-      </div>
-    </div>
-
-    <div class="field archive-block design-block api-block">
-      <div class="block-title">Schnittstelle</div>
-      <div class="block-body">
-        <div class="settings-actions">
-          <button type="button" id="btn-api-create" class="btn btn-ghost btn-sm">API-Schlüssel erzeugen</button>
-          <button type="button" id="btn-api-delete" class="btn btn-ghost btn-sm">Löschen</button>
-          <span id="api-state" class="doc-state"></span>
-        </div>
-        <div id="api-reveal" class="api-reveal" hidden>
-          <code id="api-key-value"></code>
-          <button type="button" id="btn-api-copy" class="btn btn-ghost btn-sm">Kopieren</button>
-          <p class="api-hint">Der Schlüssel wird nur dieses eine Mal angezeigt.</p>
-        </div>
-        <p class="api-hint">Andere Programme können scannen, Seiten verwalten und
-          exportieren. Dafür ist ein API-Schlüssel nötig.</p>
-      </div>
-    </div>
-
-    <div class="field archive-block design-block info-block">
-      <div class="block-title">Weitere Informationen</div>
-      <div class="block-body info-actions">
-        <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noopener">API-Dokumentation</a>
-        <a class="btn btn-ghost btn-sm" href="/api/log" target="_blank" rel="noopener">Technisches Protokoll</a>
-      </div>
-    </div>
-
-  </form>
 
   <div class="dialog-actions">
-    <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Abbrechen</button>
+    <button id="settings-cancel" class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Abbrechen</button>
     <button id="settings-save" class="btn btn-accent" type="button">Speichern</button>
   </div>
 </dialog>

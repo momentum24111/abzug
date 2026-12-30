@@ -420,9 +420,6 @@ def _run_scan(
 
     before = len((store.get_session(sid) or {}).get("pages") or [])
 
-    # Two-pass duplex turns every back side by 180 degrees. Rotating in the PDF
-    # (not in the pixels) keeps the scan lossless.
-    rotate_back = os.environ.get("ABZUG_DUPLEX_ROTATE_BACK", "1") == "1"
     counter = {"n": 0}
     # Eigener Unterordner je Lauf: sonst ueberschreibt ein zweiter Durchlauf
     # (Anhaengen) die p-0001.jpg usw. der vorhandenen Seiten.
@@ -443,7 +440,11 @@ def _run_scan(
             f"Seite {counter['n']}: ink={info['ink']} spread={info['spread']} "
             f"leer={info['blank']}"
         )
-        if rotate_back and source == "adf-duplex" and counter["n"] % 2 == 0:
+        # Rueckseiten wie im Geraet konfiguriert drehen (z. B. jede zweite
+        # Seite um 180 Grad bei Zwei-Durchgang-Duplex). Die Nummer zaehlt im
+        # ganzen Vorgang, auch wenn ein Lauf angehaengt wird. Drehung in der
+        # PDF (nicht in den Pixeln), damit der Scan verlustfrei bleibt.
+        if source == "adf-duplex" and _device_rotates_page(_active_device(), before + counter["n"]):
             store.update_page(pid, rotation=180)
         store.set_session(sid, "running", f"Seite {counter['n']} gescannt")
         live.scan_update(message=f"Seite {counter['n']} gescannt")
@@ -621,11 +622,45 @@ def _use_active_device() -> dict | None:
     return dev
 
 
+def _rotate_env_default() -> bool:
+    """Bisherige globale Vorgabe fuer die Rueckseiten-Drehung (alte Konfigurationen)."""
+    return os.environ.get("ABZUG_DUPLEX_ROTATE_BACK", "1") == "1"
+
+
+def _device_rotates_page(dev: dict | None, page_no: int) -> bool:
+    """Dreht der Scanner diese Seite (1-basierte Nummer im Vorgang) um 180 Grad?
+
+    Je Geraet in ``rotate_odd`` / ``rotate_even`` gespeichert. Fehlt ein Wert
+    (alte Konfiguration), gilt fuer gerade Seiten die bisherige globale Vorgabe,
+    fuer ungerade Seiten nie.
+    """
+    dev = dev or {}
+    if page_no % 2 == 1:
+        val = dev.get("rotate_odd")
+        return bool(val) if isinstance(val, bool) else False
+    val = dev.get("rotate_even")
+    return bool(val) if isinstance(val, bool) else _rotate_env_default()
+
+
+def _public_devices() -> list[dict]:
+    """Geraete fuer die Oberflaeche: Schalter immer als echte Wahrheitswerte."""
+    out: list[dict] = []
+    for dev in _devices():
+        item = dict(dev)
+        item["rotate_odd"] = dev["rotate_odd"] if isinstance(dev.get("rotate_odd"), bool) else False
+        item["rotate_even"] = (
+            dev["rotate_even"] if isinstance(dev.get("rotate_even"), bool) else _rotate_env_default()
+        )
+        item["default_source"] = str(dev.get("default_source") or "")
+        out.append(item)
+    return out
+
+
 @app.get("/api/devices")
 def devices(discover: int = 0) -> dict:
     """Konfigurierte Geraete plus, was SANE gerade zusaetzlich sieht."""
     return {
-        "devices": _devices(),
+        "devices": _public_devices(),
         "active": _active_id(),
         "discovered": scanner.list_devices() if discover else [],
     }
@@ -640,14 +675,25 @@ def add_device(payload: dict = Body(...)) -> dict:
         raise HTTPException(400, "Name und Adresse sind erforderlich")
     dev_id = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-") or "scanner"
     items = [d for d in _devices() if d["id"] != dev_id]
-    entry = {"id": dev_id, "name": name, "url": url}
+    entry: dict = {"id": dev_id, "name": name, "url": url}
     if mac:
         entry["mac"] = mac
+    if "rotate_odd" in payload:
+        entry["rotate_odd"] = bool(payload["rotate_odd"])
+    if "rotate_even" in payload:
+        entry["rotate_even"] = bool(payload["rotate_even"])
+    src = str(payload.get("default_source") or "")
+    if src:
+        if src not in SCAN_SOURCES:
+            raise HTTPException(400, "Unbekannte Quelle")
+        entry["default_source"] = src
     items.append(entry)
     err = _save_devices(items)
     if not _active_id():
         store.set_settings({"active_device": dev_id})
-    return {"devices": _devices(), "active": _active_id(), "warn": err}
+        if entry.get("default_source") in SCAN_SOURCES:
+            store.set_settings({"scan_source": entry["default_source"]})
+    return {"devices": _public_devices(), "active": _active_id(), "warn": err}
 
 
 @app.put("/api/devices/active")
@@ -655,9 +701,15 @@ def set_active(payload: dict = Body(...)) -> dict:
     """Muss VOR /api/devices/{dev_id} stehen, sonst faengt die generische Route
     den Pfad 'active' ab und verlangt Name und Adresse."""
     dev_id = str(payload.get("id") or "")
-    if dev_id and not any(d["id"] == dev_id for d in _devices()):
+    dev = next((d for d in _devices() if d["id"] == dev_id), None)
+    if dev_id and not dev:
         raise HTTPException(404, "Geraet nicht gefunden")
-    store.set_settings({"active_device": dev_id})
+    updates = {"active_device": dev_id}
+    # Bevorzugte Quelle des Scanners gleich vorauswaehlen.
+    pref = str((dev or {}).get("default_source") or "")
+    if pref in SCAN_SOURCES:
+        updates["scan_source"] = pref
+    store.set_settings(updates)
     # Faehigkeiten gehoeren zum Geraet: nach dem Wechsel neu ermitteln.
     scanner.forget_capabilities()
     return {"active": dev_id}
@@ -682,23 +734,39 @@ def active_sources() -> dict:
 
 @app.put("/api/devices/{dev_id}")
 def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
-    name = str(payload.get("name") or "").strip()
-    url = str(payload.get("url") or "").strip().rstrip("/")
-    mac = str(payload.get("mac") or "").strip()
-    if not name or not url:
-        raise HTTPException(400, "Name und Adresse sind erforderlich")
+    """Geraet bearbeiten; einzelne Felder duerfen fehlen (z. B. nur ein Schalter)."""
     items = _devices()
-    if not any(d["id"] == dev_id for d in items):
+    dev = next((d for d in items if d["id"] == dev_id), None)
+    if not dev:
         raise HTTPException(404, "Gerät nicht gefunden")
-    for dev in items:
-        if dev["id"] == dev_id:
-            dev["name"], dev["url"] = name, url
-            if mac:
-                dev["mac"] = mac
-            else:
-                dev.pop("mac", None)
+    if "name" in payload:
+        dev["name"] = str(payload.get("name") or "").strip()
+    if "url" in payload:
+        dev["url"] = str(payload.get("url") or "").strip().rstrip("/")
+    if not dev.get("name") or not dev.get("url"):
+        raise HTTPException(400, "Name und Adresse sind erforderlich")
+    if "mac" in payload:
+        mac = str(payload.get("mac") or "").strip()
+        if mac:
+            dev["mac"] = mac
+        else:
+            dev.pop("mac", None)
+    if "rotate_odd" in payload:
+        dev["rotate_odd"] = bool(payload["rotate_odd"])
+    if "rotate_even" in payload:
+        dev["rotate_even"] = bool(payload["rotate_even"])
+    if "default_source" in payload:
+        src = str(payload.get("default_source") or "")
+        if src and src not in SCAN_SOURCES:
+            raise HTTPException(400, "Unbekannte Quelle")
+        if src:
+            dev["default_source"] = src
+        else:
+            dev.pop("default_source", None)
     err = _save_devices(items)
-    return {"devices": _devices(), "active": _active_id(), "warn": err}
+    if "default_source" in payload and dev_id == _active_id() and dev.get("default_source"):
+        store.set_settings({"scan_source": dev["default_source"]})
+    return {"devices": _public_devices(), "active": _active_id(), "warn": err}
 
 
 @app.delete("/api/devices/{dev_id}")
@@ -707,7 +775,7 @@ def remove_device(dev_id: str) -> dict:
     err = _save_devices(items)
     if _active_id() == dev_id:
         store.set_settings({"active_device": items[0]["id"] if items else ""})
-    return {"devices": _devices(), "active": _active_id(), "warn": err}
+    return {"devices": _public_devices(), "active": _active_id(), "warn": err}
 
 
 @app.post("/api/devices/test")
