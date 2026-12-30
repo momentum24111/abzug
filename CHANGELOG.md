@@ -39,6 +39,26 @@ Alle nennenswerten Änderungen an abzug. Format nach
 - **Richtige Liste der erlaubten Auflösungen.** Die Meldung bei einer
   ungültigen Auflösung nannte veraltet „100/200/300/600“ und nennt jetzt
   150/200/300/600.
+- **Rückgängig nach Zusammenführen einer Seite.** Rückgängig nach dem
+  Zusammenführen einer einzelnen Seite endete in einem Serverfehler
+  (HTTP 500); jetzt werden nur die dabei gesetzten Trenner zurückgenommen,
+  ein schon vorhandener bleibt stehen.
+- **Trenner nach Rückgängig.** Rückgängig nach dem Zusammenführen mehrerer
+  Seiten stellte die Trenner nicht wieder her; jetzt kommen genau die
+  entfernten und neu gesetzten Trenner zurück.
+- **Trenner nur im eigenen Vorgang.** Trenner ließen sich mit Seiten fremder
+  Vorgänge setzen und vorgangsübergreifend entfernen; Seiten anderer
+  Vorgänge werden jetzt abgelehnt (HTTP 404), entfernt wird nur im eigenen
+  Vorgang.
+- **Dokument-PDF wie Auswahl und Export.** Das Dokument-PDF enthielt
+  stillgelegte Seiten, ignorierte die Begradigung und wurde nach Drehen,
+  Begradigen oder Stilllegen nicht neu gebaut. Auswahl-Download,
+  Archiv-Export und Dokument-PDF nutzen jetzt denselben Bauweg: nur aktive
+  Seiten, begradigt, mit Zwischenspeicher nach Inhalt.
+- **Auswahl-PDF und Zusammenführen.** Ein Auswahl-PDF mit nur stillgelegten
+  Seiten war leer (jetzt klare Meldung, HTTP 400); Zusammenführen mit nur
+  gelöschten Seiten endete in HTTP 500 (jetzt 404); die Antwort „reordered“
+  war immer false.
 
 ## [1.3.0] – 2026-12-30
 
