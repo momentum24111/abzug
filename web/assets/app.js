@@ -19,6 +19,11 @@ const state = {
   pageMark: false,
   swallowClicks: 0,
   splits: new Set(),
+  collapsed: new Set(),
+  docTags: new Map(),
+  tagCache: {},
+  tagLoading: {},
+  tagErrors: {},
   targets: [],
   scanMode: 'new',
   scanning: false,
@@ -255,7 +260,20 @@ function sessionSignature(data) {
     [p.id, p.rotation, p.skew, p.disabled, p.blank, p.exported].join(":"));
   // Die laufende Meldung steuert die Statusmeldung, nicht das Seitenraster:
   // sie darf kein Neuzeichnen (und damit kein Flackern) auslösen.
-  return [data.status, pages.join("|"), (data.splits || []).join(",")].join("#");
+  const collapsed = (data.collapsed || []).slice().sort().join(",");
+  const docTags = (data.doc_tags || [])
+    .map((r) => `${r.page_id}:${r.target}:${(r.tag_ids || []).join("+")}`)
+    .join("|");
+  return [data.status, pages.join("|"), (data.splits || []).join(","), collapsed, docTags].join("#");
+}
+
+function applyDocMeta(data) {
+  state.splits = new Set(data.splits || []);
+  state.collapsed = new Set(data.collapsed || []);
+  state.docTags = new Map();
+  for (const row of data.doc_tags || []) {
+    state.docTags.set(`${row.page_id}:${row.target}`, (row.tag_ids || []).map(String));
+  }
 }
 
 async function refreshOpenSession() {
@@ -271,6 +289,8 @@ async function refreshOpenSession() {
       state.session = null;
       state.selected.clear();
       state.splits.clear();
+      state.collapsed.clear();
+      state.docTags = new Map();
       state.pages = [];
       live.sessionSig = "";
       setUrlSession(null, "replace");
@@ -286,7 +306,7 @@ async function refreshOpenSession() {
   if (sig === live.sessionSig) return;
   live.sessionSig = sig;
   state.session = data;
-  state.splits = new Set(data.splits || []);
+  applyDocMeta(data);
   const ids = new Set((data.pages || []).map((p) => p.id));
   for (const id of [...state.selected]) if (!ids.has(id)) state.selected.delete(id);
   if (state.pageAnchor != null && !ids.has(state.pageAnchor)) state.pageAnchor = null;
@@ -833,6 +853,414 @@ function pageUrl(pid) {
   return `/api/sessions/${state.session.id}/pages/${pid}/image${key}`;
 }
 
+/* ------------------------------------------- Dokumentgruppen, Stapel und Tags */
+function documentGroups() {
+  const groups = [];
+  let cur = [];
+  state.pages.forEach((page, index) => {
+    if (index > 0 && state.splits.has(page.id)) {
+      if (cur.length) groups.push(cur);
+      cur = [];
+    }
+    cur.push(page);
+  });
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+
+function visiblePageIds() {
+  const groups = documentGroups();
+  const out = [];
+  groups.forEach((g) => {
+    out.push(g[0].id);
+    if (!(g.length > 1 && state.collapsed.has(g[0].id))) {
+      for (let i = 1; i < g.length; i += 1) out.push(g[i].id);
+    }
+  });
+  return out;
+}
+
+function docTagsKey(pid, target) { return `${pid}:${target}`; }
+function docTagIds(pid, target) { return state.docTags.get(docTagsKey(pid, target)) || []; }
+function activeTagTargets() {
+  const known = new Set((state.targets || []).map((t) => t.id));
+  return [...state.exportTargets].filter((id) => known.has(id));
+}
+function targetLabel(id) {
+  return (state.targets || []).find((t) => t.id === id)?.label
+    || (settingsState.targets || []).find((t) => t.id === id)?.label || id;
+}
+function escHtml(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+}
+function tagById(target, id) {
+  return (state.tagCache[target] || []).find((t) => String(t.id) === String(id));
+}
+async function ensureTagsLoaded(target, force = false) {
+  if (!force && state.tagCache[target]) return state.tagCache[target];
+  if (!force && state.tagLoading[target]) return state.tagLoading[target];
+  const p = api.call(`/api/tags?target=${encodeURIComponent(target)}${force ? "&refresh=1" : ""}`)
+    .then((res) => {
+      state.tagCache[target] = res.tags || [];
+      delete state.tagErrors[target];
+      return state.tagCache[target];
+    })
+    .catch((err) => {
+      state.tagErrors[target] = err?.message || "Fehler";
+      return state.tagCache[target] || [];
+    })
+    .finally(() => { if (state.tagLoading[target] === p) delete state.tagLoading[target]; });
+  state.tagLoading[target] = p;
+  return p;
+}
+function prefetchTags() {
+  activeTagTargets().forEach((target) => {
+    if (state.tagCache[target]) return;
+    ensureTagsLoaded(target).then(() => refreshDocChips());
+  });
+}
+function docChipsHtml(leaderId) {
+  const out = [];
+  activeTagTargets().forEach((target) => {
+    docTagIds(leaderId, target).forEach((id) => {
+      const tag = tagById(target, id);
+      if (!tag) return;
+      const color = tag.color || "#64748B";
+      out.push(
+        `<span class="doc-chip" style="--tag-color:${escHtml(color)}" title="${escHtml(targetLabel(target))}: ${escHtml(tag.name)}">`
+        + `<i aria-hidden="true"></i><span>${escHtml(tag.name)}</span></span>`
+      );
+    });
+  });
+  return out.join("");
+}
+function refreshDocChips() {
+  $$(".doc-float").forEach((el) => {
+    const box = el.querySelector(".doc-chips");
+    if (box) box.innerHTML = docChipsHtml(Number(el.dataset.leader));
+  });
+}
+function docFloatHtml(group, page, collapsed) {
+  const tagTargets = activeTagTargets();
+  const stackBtn = group.length > 1
+    ? `<button type="button" class="doc-float-btn" data-doc-act="stack"
+         title="${collapsed ? "Seiten einzeln anzeigen" : "Als Stapel anzeigen"}"
+         aria-label="${collapsed ? "Seiten einzeln anzeigen" : "Als Stapel anzeigen"}">
+         <svg class="ico" aria-hidden="true"><use href="#${collapsed ? "i-layout-grid" : "i-layers"}"/></svg>
+       </button>`
+    : "";
+  const tagBtns = tagTargets.map((target) => (
+    `<button type="button" class="doc-float-btn" data-doc-act="tags" data-target="${escHtml(target)}"
+       aria-haspopup="menu" aria-expanded="false" title="Tags wählen" aria-label="Tags wählen">
+       <svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg>
+     </button>`
+  )).join("");
+  if (!stackBtn && !tagBtns) return "";
+  return `<div class="doc-float" data-leader="${page.id}">${stackBtn}${tagBtns}<span class="doc-chips">${docChipsHtml(page.id)}</span></div>`;
+}
+
+async function persistDocView(leaderId, collapsed) {
+  if (!state.session) return;
+  try {
+    const res = await api.call(`/api/sessions/${state.session.id}/doc-view`, {
+      method: "POST", body: JSON.stringify({ page_id: leaderId, collapsed }),
+    });
+    if (state.session) {
+      state.session.collapsed = res.collapsed || [];
+    }
+  } catch (err) {
+    toast(`Ansicht nicht gespeichert: ${err.message}`, "error");
+  }
+}
+
+function animateDocStack(before, group, leaderId, collapse) {
+  const leaderNode = document.querySelector(`#pages .page[data-pid="${leaderId}"]`);
+  if (!leaderNode) return;
+  const targetEl = leaderNode.querySelector(".page-thumb img") || leaderNode.querySelector(".page-thumb");
+  const target = targetEl.getBoundingClientRect();
+  if (!target.width || !target.height) return;
+  if (collapse) {
+    let moved = false;
+    group.forEach((p, i) => {
+      if (p.id === leaderId) return;
+      const from = before.get(p.id);
+      if (!from) return;
+      moved = true;
+      const ghost = document.createElement("img");
+      ghost.className = "fly-page";
+      ghost.src = from.src;
+      ghost.alt = "";
+      ghost.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;transform:rotate(${from.rotation}deg);`;
+      document.body.append(ghost);
+      const dx = target.left - from.left + (i % 2 ? 2 : -2);
+      const dy = target.top - from.top + Math.min(i, 3) * 1.5;
+      const scale = 0.965 + Math.min(i, 3) * 0.004;
+      const deg = from.rotation + (i % 2 ? 2.4 : -2.1);
+      ghost.animate(
+        [
+          { transform: `translate(0px, 0px) rotate(${from.rotation}deg) scale(1)`, opacity: 1 },
+          { transform: `translate(${dx}px, ${dy}px) rotate(${deg}deg) scale(${scale})`, opacity: 0.92 },
+        ],
+        { duration: 360, delay: Math.min(i - 1, 4) * 22, easing: "cubic-bezier(.2,.75,.2,1)", fill: "forwards" }
+      ).finished.then(() => ghost.remove()).catch(() => ghost.remove());
+    });
+    if (!moved) return;
+  } else {
+    group.forEach((p, i) => {
+      if (p.id === leaderId) return;
+      const node = document.querySelector(`#pages .page[data-pid="${p.id}"]`);
+      if (!node) return;
+      const to = node.getBoundingClientRect();
+      const dx = target.left - to.left;
+      const dy = target.top - to.top;
+      const from = before.get(p.id);
+      const deg = (i % 2 ? 2.2 : -2);
+      node.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px) rotate(${deg}deg) scale(.96)`, opacity: 0.55 },
+          { transform: "translate(0px, 0px) rotate(0deg) scale(1)", opacity: 1 },
+        ],
+        { duration: 340, delay: Math.min(i - 1, 4) * 24, easing: "cubic-bezier(.2,.75,.2,1)" }
+      );
+    });
+  }
+}
+
+function toggleDocStack(leaderId, group, collapse) {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const before = new Map();
+  if (!reduce) {
+    group.forEach((p) => {
+      const node = document.querySelector(`#pages .page[data-pid="${p.id}"]`);
+      const img = node?.querySelector(".page-thumb img");
+      if (!node || !img) return;
+      const r = img.getBoundingClientRect();
+      before.set(p.id, {
+        left: r.left, top: r.top, width: r.width, height: r.height,
+        rotation: p.rotation || 0, src: img.src,
+      });
+    });
+  }
+  if (collapse) {
+    state.collapsed.add(leaderId);
+    group.forEach((p) => { if (p.id !== leaderId) state.selected.delete(p.id); });
+  } else {
+    state.collapsed.delete(leaderId);
+  }
+  if (state.session) state.session.collapsed = [...state.collapsed];
+  renderPages();
+  if (!reduce) animateDocStack(before, group, leaderId, collapse);
+  persistDocView(leaderId, collapse);
+}
+
+/* ------------------------------------------------------------ Tag-Dropdown */
+let tagMenuState = null;
+
+function closeTagMenu() {
+  const menu = $("#tag-menu");
+  if (menu) menu.hidden = true;
+  if (tagMenuState?.button) tagMenuState.button.setAttribute("aria-expanded", "false");
+  tagMenuState = null;
+}
+
+function placeTagMenu() {
+  const menu = $("#tag-menu");
+  if (!menu || menu.hidden || !tagMenuState?.button) return;
+  const trigger = tagMenuState.button.getBoundingClientRect();
+  const rect = menu.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.min(360, vw - 16);
+  const left = Math.min(Math.max(8, trigger.left + trigger.width / 2 - width / 2), vw - width - 8);
+  let top = trigger.bottom + 6;
+  if (top + rect.height > vh - 8) top = Math.max(8, trigger.top - rect.height - 6);
+  menu.style.width = `${width}px`;
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+}
+
+function reanchorTagMenu() {
+  if (!tagMenuState) return;
+  const btn = document.querySelector(
+    `#pages .doc-float[data-leader="${tagMenuState.leaderId}"] [data-doc-act="tags"][data-target="${tagMenuState.target}"]`
+  );
+  if (!btn) { closeTagMenu(); return; }
+  tagMenuState.button = btn;
+  btn.setAttribute("aria-expanded", "true");
+  placeTagMenu();
+}
+
+function newTagRowHtml() {
+  return `<button type="button" class="tag-new" data-tag-new>
+      <svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>Neuer Tag</span>
+    </button><span class="tag-target">${escHtml(targetLabel(tagMenuState.target))}</span>`;
+}
+
+function renderTagMenuBody() {
+  if (!tagMenuState) return;
+  const menu = $("#tag-menu");
+  const list = menu.querySelector(".tag-list");
+  if (!list) return;
+  if (tagMenuState.loading) {
+    list.innerHTML = '<p class="menu-empty">Tags werden geladen …</p>';
+    return;
+  }
+  const err = state.tagErrors[tagMenuState.target];
+  if (err && !(state.tagCache[tagMenuState.target] || []).length) {
+    list.innerHTML = `<p class="menu-empty">Tags konnten nicht geladen werden: ${escHtml(err)}</p>`;
+    return;
+  }
+  renderTagRows();
+}
+
+function renderTagRows() {
+  if (!tagMenuState) return;
+  const menu = $("#tag-menu");
+  const list = menu.querySelector(".tag-list");
+  if (!list) return;
+  const target = tagMenuState.target;
+  const q = (tagMenuState.search || "").trim().toLowerCase();
+  const selected = new Set(docTagIds(tagMenuState.leaderId, target).map(String));
+  const tags = (state.tagCache[target] || []).filter((t) => !q || t.name.toLowerCase().includes(q));
+  if (!tags.length) {
+    list.innerHTML = '<p class="menu-empty">Keine Tags gefunden</p>';
+    return;
+  }
+  list.innerHTML = tags.map((t) => {
+    const on = selected.has(String(t.id));
+    return `<button type="button" class="tag-item" data-tag-id="${escHtml(t.id)}"
+        data-active="${on}" role="menuitemcheckbox" aria-checked="${on}">
+        <span class="tag-dot" style="background:${escHtml(t.color || "#64748B")}"></span>
+        <span class="tag-name">${escHtml(t.name)}</span>
+        <svg class="ico tag-check" aria-hidden="true"><use href="#i-check"/></svg>
+      </button>`;
+  }).join("");
+  list.querySelectorAll(".tag-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!tagMenuState) return;
+      const on = btn.dataset.active === "true";
+      toggleDocTag(tagMenuState.leaderId, target, btn.dataset.tagId, !on);
+      btn.dataset.active = String(!on);
+      btn.setAttribute("aria-checked", String(!on));
+    });
+  });
+}
+
+function toggleDocTag(leaderId, target, tagId, add) {
+  const key = docTagsKey(leaderId, target);
+  const cur = new Set(docTagIds(leaderId, target).map(String));
+  if (add) cur.add(String(tagId)); else cur.delete(String(tagId));
+  const ids = [...cur];
+  if (ids.length) state.docTags.set(key, ids); else state.docTags.delete(key);
+  refreshDocChips();
+  if (!state.session) return;
+  api.call(`/api/sessions/${state.session.id}/doc-tags`, {
+    method: "POST", body: JSON.stringify({ page_id: leaderId, target, tag_ids: ids }),
+  }).then((res) => {
+    if (state.session) state.session.doc_tags = res.doc_tags || [];
+  }).catch((err) => {
+    toast(`Tags nicht gespeichert: ${err.message}`, "error");
+  });
+}
+
+function startNewTag() {
+  if (!tagMenuState || tagMenuState.creating) return;
+  const menu = $("#tag-menu");
+  const row = menu.querySelector(".tag-new-row");
+  if (!row) return;
+  row.innerHTML = `<input class="tag-new-input" type="text" placeholder="Neuer Tag"
+      aria-label="Neuer Tag" autocomplete="off"><span class="tag-target">${escHtml(targetLabel(tagMenuState.target))}</span>`;
+  const input = row.querySelector("input");
+  input.focus();
+  const restore = () => {
+    if (!tagMenuState) return;
+    const r = menu.querySelector(".tag-new-row");
+    if (!r) return;
+    r.innerHTML = newTagRowHtml();
+    r.querySelector("[data-tag-new]").addEventListener("click", () => startNewTag());
+  };
+  input.addEventListener("keydown", async (ev) => {
+    ev.stopPropagation();
+    if (ev.key === "Escape") { ev.preventDefault(); restore(); return; }
+    if (ev.key !== "Enter") return;
+    ev.preventDefault();
+    const name = input.value.trim();
+    if (!name) { restore(); return; }
+    if (!tagMenuState || tagMenuState.creating) return;
+    tagMenuState.creating = true;
+    input.disabled = true;
+    const target = tagMenuState.target;
+    const leaderId = tagMenuState.leaderId;
+    try {
+      const res = await api.call("/api/tags", {
+        method: "POST", body: JSON.stringify({ target, name }),
+      });
+      const list = state.tagCache[target] || [];
+      if (!list.some((t) => String(t.id) === String(res.tag.id))) list.push(res.tag);
+      list.sort((a, b) => a.name.localeCompare(b.name));
+      state.tagCache[target] = list;
+      delete state.tagErrors[target];
+      if (!docTagIds(leaderId, target).map(String).includes(String(res.tag.id))) {
+        toggleDocTag(leaderId, target, res.tag.id, true);
+      }
+      if (!tagMenuState) return;
+      tagMenuState.creating = false;
+      tagMenuState.search = "";
+      const search = menu.querySelector(".tag-search");
+      if (search) search.value = "";
+      restore();
+      renderTagMenuBody();
+      if (search) search.focus({ preventScroll: true });
+      placeTagMenu();
+    } catch (err) {
+      if (tagMenuState) tagMenuState.creating = false;
+      input.disabled = false;
+      input.focus();
+      toast(`Tag konnte nicht angelegt werden: ${err.message}`, "error");
+    }
+  });
+}
+
+async function openTagMenu(button, leaderId, target) {
+  const menu = $("#tag-menu");
+  if (tagMenuState && tagMenuState.button === button && !menu.hidden) {
+    closeTagMenu();
+    return;
+  }
+  closeAllMenus();
+  closeTagMenu();
+  tagMenuState = { leaderId, target, button, search: "", loading: true, creating: false };
+  button.setAttribute("aria-expanded", "true");
+  menu.innerHTML = `
+    <div class="tag-new-row">${newTagRowHtml()}</div>
+    <input class="tag-search" type="search" placeholder="Tags suchen" aria-label="Tags suchen" autocomplete="off">
+    <div class="tag-list" role="group"></div>`;
+  menu.querySelector("[data-tag-new]").addEventListener("click", () => startNewTag());
+  const search = menu.querySelector(".tag-search");
+  search.addEventListener("input", () => {
+    if (!tagMenuState) return;
+    tagMenuState.search = search.value;
+    renderTagRows();
+  });
+  search.addEventListener("keydown", (ev) => ev.stopPropagation());
+  menu.hidden = false;
+  placeTagMenu();
+  requestAnimationFrame(placeTagMenu);
+  renderTagMenuBody();
+  await ensureTagsLoaded(target, true);
+  if (!tagMenuState || tagMenuState.leaderId !== leaderId || tagMenuState.target !== target) {
+    refreshDocChips();
+    return;
+  }
+  tagMenuState.loading = false;
+  renderTagMenuBody();
+  placeTagMenu();
+  requestAnimationFrame(placeTagMenu);
+  refreshDocChips();
+}
+
 function renderPages() {
   const wrap = $("#pages");
   const pages = state.session?.pages || [];
@@ -849,7 +1277,24 @@ function renderPages() {
     return;
   }
 
-  pages.forEach((page, index) => {
+  const groups = documentGroups();
+  const collapsedLeaders = new Set(
+    groups.filter((g) => g.length > 1 && state.collapsed.has(g[0].id)).map((g) => g[0].id)
+  );
+  const visible = [];
+  groups.forEach((g) => {
+    visible.push({ page: g[0], group: g, leader: true });
+    if (!collapsedLeaders.has(g[0].id)) {
+      for (let i = 1; i < g.length; i += 1) {
+        visible.push({ page: g[i], group: g, leader: false });
+      }
+    }
+  });
+  const indexOf = new Map(pages.map((p, i) => [p.id, i]));
+  const visibleIds = visible.map((v) => v.page.id);
+
+  visible.forEach(({ page, group, leader }, visibleIndex) => {
+    const index = indexOf.get(page.id);
     if (index > 0 || state.splits.has(page.id)) {
       const marker = document.createElement("button");
       marker.type = "button";
@@ -877,19 +1322,23 @@ function renderPages() {
       wrap.append(marker);
     }
 
+    const isStack = Boolean(leader && group.length > 1 && collapsedLeaders.has(page.id));
     const el = document.createElement("article");
-    el.className = "page";
+    el.className = leader ? "page doc-leader" : "page";
     el.tabIndex = 0;
     el.dataset.pid = String(page.id);
+    el.dataset.stack = String(isStack);
     el.setAttribute("role", "option");
     el.setAttribute("aria-selected", String(state.selected.has(page.id)));
     el.dataset.disabled = String(Boolean(page.disabled));
     el.dataset.ghost = String(state.pageHover.has(page.id));
     el.innerHTML = `
+      ${isStack ? '<span class="stack-leaf leaf-1" aria-hidden="true"></span><span class="stack-leaf leaf-2" aria-hidden="true"></span><span class="stack-leaf leaf-3" aria-hidden="true"></span>' : ""}
       <div class="page-thumb">
         <img src="${pageUrl(page.id)}" alt="Seite ${index + 1}" loading="lazy"
              data-retry="0"
              style="transform: rotate(${page.rotation}deg)">
+        ${isStack ? `<span class="stack-count" title="Seiten im Stapel">${group.length}</span>` : ""}
       </div>
       <div class="page-foot">
         <span>${String(index + 1).padStart(2, "0")}</span>
@@ -910,14 +1359,15 @@ function renderPages() {
             title="${page.disabled ? "Leere Seite wieder verwenden" : "Leere Seite stilllegen"}"
             aria-label="${page.disabled ? "Leere Seite wieder verwenden" : "Leere Seite stilllegen"}"
             ><svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg>${page.disabled ? "leer" : "leer?"}</button>` : ""}
-        
-      </div>`;
+      </div>
+      ${leader ? docFloatHtml(group, page, isStack) : ""}`;
 
     el.addEventListener("click", (ev) => {
-      if (ev.target.closest("[data-act]")) return;
+      if (ev.target.closest("[data-act]") || ev.target.closest(".doc-float")) return;
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
-      const ids = state.pages.map((p) => p.id);
-      const res = applySelection(state.selected, state.pageAnchor, ids, index, mods, state.pageMark);
+      const res = applySelection(
+        state.selected, state.pageAnchor, visibleIds, visibleIndex, mods, state.pageMark
+      );
       state.selected = res.set;
       state.pageAnchor = res.anchor;
       state.pageMark = true;
@@ -928,16 +1378,16 @@ function renderPages() {
     el.addEventListener("pointerdown", (ev) => {
       // Maus: Ziehen sortiert um (langer Druck bleibt der Touch-Geste vorbehalten).
       if (ev.pointerType === "mouse" && ev.button === 0
-          && !ev.target.closest("[data-act]") && !ev.target.closest("button")) {
+          && !ev.target.closest("[data-act]") && !ev.target.closest("button")
+          && !ev.target.closest(".doc-float")) {
         startPageDrag(ev, el);
       }
       if (ev.pointerType !== "touch") return;
       startLongPress(ev, () => {
         state.swallowClicks = 1;
-        const ids = state.pages.map((p) => p.id);
         if (state.pageMark && state.pageAnchor && state.selected.size) {
           const res = applySelection(
-            state.selected, state.pageAnchor, ids, index,
+            state.selected, state.pageAnchor, visibleIds, visibleIndex,
             { ctrl: true, shift: true }, true,
           );
           state.selected = res.set;
@@ -957,10 +1407,10 @@ function renderPages() {
 
     el.addEventListener("mouseenter", () => {
       if (!shiftHeld() || state.pageAnchor == null) return;
-      const from = ids.indexOf(state.pageAnchor);
+      const from = visibleIds.indexOf(state.pageAnchor);
       if (from < 0) return;
-      const [a, b] = from < index ? [from, index] : [index, from];
-      state.pageHover = new Set(ids.slice(a, b + 1));
+      const [a, b] = from < visibleIndex ? [from, visibleIndex] : [visibleIndex, from];
+      state.pageHover = new Set(visibleIds.slice(a, b + 1));
       $$(".page", wrap).forEach((node) => {
         node.dataset.ghost = String(state.pageHover.has(Number(node.dataset.pid)));
       });
@@ -976,6 +1426,20 @@ function renderPages() {
     el.querySelector('[data-act="skew"]').addEventListener("click", () => openSkewDialog(page));
     el.querySelector('[data-act="rotate"]').addEventListener("click", () => rotatePage(page.id));
     el.querySelector('[data-act="delete"]').addEventListener("click", () => deletePages([page.id]));
+
+    const stackBtn = el.querySelector('[data-doc-act="stack"]');
+    if (stackBtn) {
+      stackBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        toggleDocStack(page.id, group, !state.collapsed.has(page.id));
+      });
+    }
+    el.querySelectorAll('[data-doc-act="tags"]').forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openTagMenu(btn, page.id, btn.dataset.target);
+      });
+    });
     wrap.append(el);
   });
 
@@ -996,6 +1460,8 @@ function renderPages() {
   const ids = pages.map((p) => p.id);
   updateToolbar();
   renderDocuments();
+  prefetchTags();
+  reanchorTagMenu();
   return ids;
 }
 
@@ -1079,7 +1545,7 @@ $("#btn-mark").addEventListener("click", (ev) => {
 $$("#mark-menu-list .menu-item").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (btn.dataset.mark === "all") {
-      state.selected = new Set(state.pages.map((p) => p.id));
+      state.selected = new Set(visiblePageIds());
       state.pageMark = true;
     } else {
       state.selected.clear();
@@ -1516,6 +1982,8 @@ function closeSessionView() {
   state.session = null;
   state.selected.clear();
   state.splits.clear();
+  state.collapsed.clear();
+  state.docTags = new Map();
   state.pages = [];
   renderPages();
   renderSessions();
@@ -1530,7 +1998,7 @@ async function openSession(sid, opts = {}) {
     live.sessionSig = sessionSignature(data);
     state.selected.clear();
     state.pageAnchor = null;
-    state.splits = new Set(data.splits || []);
+    applyDocMeta(data);
     setUrlSession(sid, mode);
     renderSessions();
     renderPages();
@@ -2344,6 +2812,7 @@ function renderExportTargets() {
       else state.exportTargets.add(t.id);
       item.dataset.active = String(state.exportTargets.has(t.id));
       localStorage.setItem("abzug-targets", JSON.stringify([...state.exportTargets]));
+      if (state.session) renderPages();
       updateToolbar();
     });
     menu.append(item);
@@ -3112,6 +3581,7 @@ function showMenu(menu) {
 function closeAllMenus() {
   $$(".device-menu").forEach((m) => { m.hidden = true; });
   $$("[aria-haspopup='menu']").forEach((b) => b.setAttribute("aria-expanded", "false"));
+  if (typeof closeTagMenu === "function") closeTagMenu();
 }
 
 // Ein Klick direkt nach einem Langdruck darf nichts mehr auswaehlen. Das muss

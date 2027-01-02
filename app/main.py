@@ -1084,6 +1084,82 @@ def _split_groups(sid: str, page_ids: list[int]) -> list[list[int]]:
     return groups
 
 
+def _doc_leader_map(sid: str) -> dict[int, int]:
+    """Seite -> erste Seite ihres Dokuments (Gruppen aus den Trenner)."""
+    sess = store.get_session(sid)
+    if not sess:
+        return {}
+    marks = set(store.get_splits(sid))
+    leaders: dict[int, int] = {}
+    leader = None
+    for index, page in enumerate(sess["pages"]):
+        if leader is None or (index > 0 and page["id"] in marks):
+            leader = page["id"]
+        leaders[page["id"]] = leader
+    return leaders
+
+
+@app.get("/api/tags")
+def get_tags(target: str = "", refresh: int = 0) -> dict:
+    if target not in exporters.targets():
+        raise HTTPException(400, "Ziel nicht konfiguriert")
+    try:
+        tags = exporters.list_tags(target, refresh=bool(refresh))
+    except Exception as exc:  # noqa: BLE001 - Meldung fuer das Dropdown
+        raise HTTPException(502, f"Tags konnten nicht geladen werden: {exc}") from None
+    return {"target": target, "tags": tags}
+
+
+@app.post("/api/tags")
+def create_tag(payload: dict = Body(...)) -> dict:
+    target = str(payload.get("target", ""))
+    if target not in exporters.targets():
+        raise HTTPException(400, "Ziel nicht konfiguriert")
+    name = " ".join(str(payload.get("name", "")).split())
+    if not name:
+        raise HTTPException(400, "Name fehlt")
+    try:
+        tag, created = exporters.create_tag(target, name, exporters.DEFAULT_TAG_COLOR)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"Tag konnte nicht angelegt werden: {exc}") from None
+    return {"tag": tag, "created": created}
+
+
+@app.post("/api/sessions/{sid}/doc-view")
+def set_doc_view(sid: str, payload: dict = Body(...)) -> dict:
+    """Stapel-/Aufgeklappt-Zustand eines Dokuments (Schluessel: erste Seite)."""
+    pid = int(payload.get("page_id", 0))
+    page = store.get_page(pid)
+    if not page or page["session_id"] != sid:
+        raise HTTPException(404, "Seite nicht gefunden")
+    store.set_doc_collapsed(sid, pid, bool(payload.get("collapsed", False)))
+    sess = store.get_session(sid) or {}
+    return {"collapsed": sess.get("collapsed", [])}
+
+
+@app.post("/api/sessions/{sid}/doc-tags")
+def set_doc_tags(sid: str, payload: dict = Body(...)) -> dict:
+    """Tag-Auswahl fuer ein Dokument und ein Exportziel speichern."""
+    pid = int(payload.get("page_id", 0))
+    page = store.get_page(pid)
+    if not page or page["session_id"] != sid:
+        raise HTTPException(404, "Seite nicht gefunden")
+    target = str(payload.get("target", ""))
+    if target not in exporters.targets():
+        raise HTTPException(400, "Ziel nicht konfiguriert")
+    raw_ids = payload.get("tag_ids") or []
+    if not isinstance(raw_ids, list):
+        raise HTTPException(400, "Ungültige Tag-Liste")
+    ids: list[str] = []
+    for item in raw_ids:
+        text = str(item).strip()
+        if text and text not in ids:
+            ids.append(text)
+    store.set_doc_tags(sid, pid, target, ids)
+    sess = store.get_session(sid) or {}
+    return {"ok": True, "doc_tags": sess.get("doc_tags", [])}
+
+
 @app.post("/api/sessions/{sid}/splits")
 def set_split(sid: str, payload: dict = Body(...)) -> dict:
     pid = int(payload.get("page_id", 0))
@@ -1681,6 +1757,8 @@ def export_pages(payload: dict = Body(...)) -> dict:
 
     groups = [g for g in _split_groups(sid, ids) if g] or [ids]
     sess_row = store.get_session(sid) or {}
+    leaders = _doc_leader_map(sid)
+    saved_tags = store.get_doc_tags(sid)
     base = str(payload.get("name") or "").strip() or time.strftime(
         "Scan %Y-%m-%d %H.%M", time.localtime(sess_row.get("created") or time.time())
     )
@@ -1690,10 +1768,12 @@ def export_pages(payload: dict = Body(...)) -> dict:
         if not files:
             continue
         name = base if len(groups) == 1 else f"{base} {index}"
+        leader = leaders.get(group[0], group[0])
+        tag_ids = saved_tags.get((leader, target)) or []
         tmp = DATA_DIR / f"export-{uuid.uuid4().hex[:10]}.pdf"
         tmp.write_bytes(build_pdf(files))
         try:
-            status, message = exporters.upload(target, tmp, name)
+            status, message = exporters.upload(target, tmp, name, tag_ids)
         except Exception as exc:  # noqa: BLE001
             status, message = "unknown", f"{type(exc).__name__}: {exc}"
         finally:
@@ -1703,13 +1783,25 @@ def export_pages(payload: dict = Body(...)) -> dict:
     ok = bool(statuses) and all(s in ("accepted", "ok", "success") for s, _ in statuses)
     if ok:
         store.mark_pages_exported(ids)
-    first_status = statuses[0][0] if statuses else "error"
+    problems = [msg for st, msg in statuses if st not in ("accepted", "ok", "success")]
     first_message = statuses[0][1] if statuses else "keine Seiten"
-    summary = (
-        f"{len(statuses)} Dokument(e) übertragen" if len(statuses) > 1 else first_message
-    )
+    if ok:
+        summary = (
+            f"{len(statuses)} Dokument(e) übertragen" if len(statuses) > 1 else first_message
+        )
+        result_status = "accepted"
+    else:
+        summary = (
+            problems[0] if len(problems) == 1
+            else f"{len(problems)} von {len(statuses)} fehlgeschlagen: {problems[0]}"
+        if problems else "keine Seiten"
+        )
+        result_status = "error" if not statuses else (
+            "partial" if any(st == "partial" for st, _ in statuses)
+            else statuses[0][0]
+        )
     return {
-        "status": "accepted" if ok else first_status,
+        "status": result_status,
         "message": summary,
         "pages": len(ids),
         "documents": len(statuses),

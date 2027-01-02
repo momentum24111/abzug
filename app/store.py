@@ -54,6 +54,19 @@ CREATE TABLE IF NOT EXISTS splits (
     page_id     INTEGER NOT NULL,
     PRIMARY KEY (session_id, page_id)
 );
+CREATE TABLE IF NOT EXISTS doc_view (
+    session_id  TEXT NOT NULL,
+    page_id     INTEGER NOT NULL,
+    collapsed   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (session_id, page_id)
+);
+CREATE TABLE IF NOT EXISTS doc_tags (
+    session_id  TEXT NOT NULL,
+    page_id     INTEGER NOT NULL,
+    target      TEXT NOT NULL,
+    tag_ids     TEXT NOT NULL,
+    PRIMARY KEY (session_id, page_id, target)
+);
 CREATE TABLE IF NOT EXISTS settings (
     key         TEXT PRIMARY KEY,
     value       TEXT NOT NULL
@@ -141,6 +154,26 @@ class Store:
                     "SELECT page_id FROM splits WHERE session_id=? ORDER BY page_id", (sid,)
                 )
             ]
+            sess["collapsed"] = [
+                r["page_id"] for r in con.execute(
+                    "SELECT page_id FROM doc_view WHERE session_id=? AND collapsed=1"
+                    " ORDER BY page_id",
+                    (sid,),
+                )
+            ]
+            sess["doc_tags"] = []
+            for r in con.execute(
+                "SELECT page_id, target, tag_ids FROM doc_tags WHERE session_id=?"
+                " ORDER BY page_id, target",
+                (sid,),
+            ):
+                try:
+                    ids = json.loads(r["tag_ids"])
+                except (TypeError, ValueError):
+                    ids = []
+                sess["doc_tags"].append(
+                    {"page_id": r["page_id"], "target": r["target"], "tag_ids": ids}
+                )
             docs = []
             for d in con.execute(
                 "SELECT * FROM documents WHERE session_id=? ORDER BY id", (sid,)
@@ -228,6 +261,47 @@ class Store:
                     "SELECT page_id FROM splits WHERE session_id=?", (sid,)
                 )
             ]
+
+    # -- Dokumentansicht (Stapel) und Tags je Dokument/Ziel ---------------
+    def set_doc_collapsed(self, sid: str, pid: int, collapsed: bool) -> None:
+        with self._lock, self._conn() as con:
+            if collapsed:
+                con.execute(
+                    "INSERT INTO doc_view (session_id, page_id, collapsed) VALUES (?,?,1)"
+                    " ON CONFLICT(session_id, page_id) DO UPDATE SET collapsed=1",
+                    (sid, pid),
+                )
+            else:
+                con.execute(
+                    "DELETE FROM doc_view WHERE session_id=? AND page_id=?", (sid, pid)
+                )
+
+    def set_doc_tags(self, sid: str, pid: int, target: str, tag_ids: list) -> None:
+        with self._lock, self._conn() as con:
+            if tag_ids:
+                con.execute(
+                    "INSERT INTO doc_tags (session_id, page_id, target, tag_ids)"
+                    " VALUES (?,?,?,?) ON CONFLICT(session_id, page_id, target)"
+                    " DO UPDATE SET tag_ids=excluded.tag_ids",
+                    (sid, pid, target, json.dumps(tag_ids)),
+                )
+            else:
+                con.execute(
+                    "DELETE FROM doc_tags WHERE session_id=? AND page_id=? AND target=?",
+                    (sid, pid, target),
+                )
+
+    def get_doc_tags(self, sid: str) -> dict[tuple[int, str], list]:
+        with self._conn() as con:
+            out = {}
+            for r in con.execute(
+                "SELECT page_id, target, tag_ids FROM doc_tags WHERE session_id=?", (sid,)
+            ):
+                try:
+                    out[(int(r["page_id"]), r["target"])] = json.loads(r["tag_ids"])
+                except (TypeError, ValueError):
+                    out[(int(r["page_id"]), r["target"])] = []
+            return out
 
     def reorder_pages(self, sid: str, ordered: list[int]) -> None:
         """Seiten in eine neue Reihenfolge bringen (Position 1..n)."""

@@ -4,6 +4,26 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Neu
+
+- **Dokumente als Papierstapel.** Die erste Seite jedes Dokuments trägt oben
+  ein schwebendes Symbolfeld. Damit lässt sich das Dokument als Stapel
+  zusammenklappen – die weiteren Seiten fliegen animiert auf die erste Seite,
+  dahinter liegen leicht gedrehte Blätter und eine Seitenzahl zeigt, wie viele
+  Seiten im Stapel stecken. Ein Klick klappt den Stapel wieder auseinander.
+  Der Zustand bleibt je Dokument gespeichert.
+- **Tags direkt in Abzug wählen.** Im schwebenden Feld hat jedes aktive
+  Exportziel (Papra, Paperless-ngx) ein eigenes Tag-Symbol mit Dropdown:
+  alle Tags des Archivs mit Farbpunkt, Suchfeld, Mehrfachauswahl ohne
+  Schließen und „Neuer Tag“. Nach Eingabe des Namens und Enter wird der Tag
+  im Archiv angelegt und sofort für das Dokument ausgewählt. Beim Export
+  landen die gewählten Tags am jeweiligen Dokument (bei Papra direkt nach
+  dem Upload, bei Paperless-ngx mit dem Upload). Ein schon vorhandener
+  Tag-Name wird wiederverwendet; neue Tags bekommen Blau als Farbe. Wird ein
+  Dokument getrennt, startet der neue zweite Teil ohne Tags.
+
 ## [1.5.0] – 2026-12-30
 
 ### Neu
