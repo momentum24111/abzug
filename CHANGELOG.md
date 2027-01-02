@@ -24,6 +24,18 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Tag-Name wird wiederverwendet; neue Tags bekommen Blau als Farbe. Wird ein
   Dokument getrennt, startet der neue zweite Teil ohne Tags.
 
+### Geändert
+
+- **Stapel-Optik überarbeitet.** Der Kartenrahmen bleibt derselbe wie bei einer
+  einzelnen Seite; das oberste Blatt ist darin etwas kleiner, sodass die
+  darunterliegenden Blätter als leicht schräge weiße Blattkanten im Rahmen
+  sichtbar werden (keine zusätzlichen Rahmen). Während der Animation bleiben
+  die fliegenden Blätter immer unter dem schwebenden Symbolfeld.
+- **Tag-Auswahl auf dem Handy als Popup.** Auf schmalen Bildschirmen öffnet
+  sich die Tag-Auswahl fast bildschirmfüllend mit kleinem Rand rundum und
+  einem „Schließen“-Knopf unten; am Desktop bleibt sie als Dropdown am
+  Tag-Symbol verankert.
+
 ## [1.5.0] – 2026-12-30
 
 ### Neu

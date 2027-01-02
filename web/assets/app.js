@@ -1068,6 +1068,14 @@ function closeTagMenu() {
 function placeTagMenu() {
   const menu = $("#tag-menu");
   if (!menu || menu.hidden || !tagMenuState?.button) return;
+  // Auf dem Handy ist die Tag-Auswahl ein festes, zentriertes Popup (CSS);
+  // dort duerfen keine Inline-Positionen gesetzt sein.
+  if (window.matchMedia("(max-width: 820px)").matches) {
+    menu.style.width = "";
+    menu.style.left = "";
+    menu.style.top = "";
+    return;
+  }
   const trigger = tagMenuState.button.getBoundingClientRect();
   const rect = menu.getBoundingClientRect();
   const vw = window.innerWidth;
@@ -1236,8 +1244,10 @@ async function openTagMenu(button, leaderId, target) {
   menu.innerHTML = `
     <div class="tag-new-row">${newTagRowHtml()}</div>
     <input class="tag-search" type="search" placeholder="Tags suchen" aria-label="Tags suchen" autocomplete="off">
-    <div class="tag-list" role="group"></div>`;
+    <div class="tag-list" role="group"></div>
+    <div class="tag-close-row"><button type="button" class="btn btn-ghost tag-close">Schließen</button></div>`;
   menu.querySelector("[data-tag-new]").addEventListener("click", () => startNewTag());
+  menu.querySelector(".tag-close").addEventListener("click", () => closeTagMenu());
   const search = menu.querySelector(".tag-search");
   search.addEventListener("input", () => {
     if (!tagMenuState) return;
@@ -1333,8 +1343,8 @@ function renderPages() {
     el.dataset.disabled = String(Boolean(page.disabled));
     el.dataset.ghost = String(state.pageHover.has(page.id));
     el.innerHTML = `
-      ${isStack ? '<span class="stack-leaf leaf-1" aria-hidden="true"></span><span class="stack-leaf leaf-2" aria-hidden="true"></span><span class="stack-leaf leaf-3" aria-hidden="true"></span>' : ""}
       <div class="page-thumb">
+        ${isStack ? '<span class="stack-leaf leaf-1" aria-hidden="true"></span><span class="stack-leaf leaf-2" aria-hidden="true"></span><span class="stack-leaf leaf-3" aria-hidden="true"></span>' : ""}
         <img src="${pageUrl(page.id)}" alt="Seite ${index + 1}" loading="lazy"
              data-retry="0"
              style="transform: rotate(${page.rotation}deg)">
